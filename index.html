@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quizzers Analytics Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js for interactive analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="h-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors duration-200">
+
+    <div id="app" class="min-h-full flex flex-col">
+        <!-- Top Header Navbar -->
+        <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-50 px-4 lg:px-8 py-3 flex items-center justify-between shadow-sm">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-primary-600 flex items-center justify-center text-white font-bold text-xl shadow-md">Q</div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Quizzers Analytics Pro</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Google Sheet Meet-by-Meet "Average" Column Values</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button onclick="toggleDarkMode()" class="p-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition" title="Toggle Theme">
+                    <span id="themeIcon">🌙</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
+            
+            <!-- Navigation Tabs -->
+            <div class="flex space-x-2 border-b border-slate-200 dark:border-slate-700 pb-3 overflow-x-auto">
+                <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="px-4 py-2 rounded-lg font-medium text-sm transition bg-primary-600 text-white shadow">Dashboard Overview</button>
+                <button onclick="switchTab('explorer')" id="tabBtn-explorer" class="px-4 py-2 rounded-lg font-medium text-sm transition text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800">Quizzer Inspector</button>
+                <button onclick="switchTab('comparator')" id="tabBtn-comparator" class="px-4 py-2 rounded-lg font-medium text-sm transition text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800">Side-by-Side Compare</button>
+                <button onclick="switchTab('trends')" id="tabBtn-trends" class="px-4 py-2 rounded-lg font-medium text-sm transition text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800">Analytics & Trends</button>
+            </div>
+
+            <!-- TAB 1: DASHBOARD OVERVIEW -->
+            <section id="tab-dashboard" class="space-y-6">
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Quizzers</p>
+                        <h3 class="text-3xl font-bold mt-1" id="kpiTotalQuizzers">0</h3>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Top Sheet Average Value</p>
+                        <h3 class="text-3xl font-bold mt-1 text-emerald-600 dark:text-emerald-400" id="kpiTopScore">0</h3>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Seasons</p>
+                        <h3 class="text-3xl font-bold mt-1 text-primary-600" id="kpiSeasonsCount">8</h3>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Recorded Meets</p>
+                        <h3 class="text-3xl font-bold mt-1 text-purple-600 dark:text-purple-400" id="kpiMeetsCount">0</h3>
+                    </div>
+                </div>
+
+                <!-- Leaderboard Table & Quick Search -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Quizzer Leaderboard</h2>
+                            <p class="text-xs text-slate-500">Sorted by recorded dataset performance</p>
+                        </div>
+                        <input type="text" id="dashboardSearch" oninput="renderDashboardTable()" placeholder="Search quizzer..." class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 w-full sm:w-64">
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-900/50 text-xs font-semibold text-slate-500 border-b border-slate-200 dark:border-slate-700">
+                                    <th class="p-4">Rank</th>
+                                    <th class="p-4">Quizzer Name</th>
+                                    <th class="p-4">Years</th>
+                                    <th class="p-4">Total Jumps</th>
+                                    <th class="p-4">Correct / Errors</th>
+                                    <th class="p-4">Accuracy</th>
+                                    <th class="p-4 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboardTableBody" class="divide-y divide-slate-200 dark:divide-slate-700 text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: QUIZZER INSPECTOR (Meet-by-Meet Sheet Values) -->
+            <section id="tab-explorer" class="space-y-6 hidden">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Meet-by-Meet Sheet "Average" Values Inspector</h2>
+                            <p class="text-xs text-slate-500">Inspect the exact meet-by-meet values copied straight from the sheet's average columns</p>
+                        </div>
+                        <select id="explorerSelect" onchange="loadExplorerProfile()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm font-medium focus:ring-2 focus:ring-primary-500 w-full sm:w-72"></select>
+                    </div>
+
+                    <div id="explorerProfileContent" class="space-y-6 pt-4 border-t border-slate-200 dark:border-slate-700">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: SIDE-BY-SIDE COMPARE -->
+            <section id="tab-comparator" class="space-y-6 hidden">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+                    <div>
+                        <h2 class="text-lg font-bold">Side-by-Side Quizzer Comparison</h2>
+                        <p class="text-xs text-slate-500">Compare two quizzers' overall metrics and meet sheet values</p>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-2 uppercase">Select Quizzer 1</label>
+                            <select id="compareSelect1" onchange="renderComparison()" class="w-full px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 mb-2 uppercase">Select Quizzer 2</label>
+                            <select id="compareSelect2" onchange="renderComparison()" class="w-full px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm"></select>
+                        </div>
+                    </div>
+                    <div id="comparisonResult" class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200 dark:border-slate-700"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: ANALYTICS & TRENDS -->
+            <section id="tab-trends" class="space-y-6 hidden">
+                <div class="bg-white dark:bg-slate-800 p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm space-y-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold">Meet "Average" Column Progression Chart</h2>
+                            <p class="text-xs text-slate-500">Visualize meet-by-meet values from the Google Sheet average columns over time</p>
+                        </div>
+                        <select id="trendQuizzerSelect" onchange="renderTrendChart()" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm font-medium w-full sm:w-72"></select>
+                    </div>
+                    <div class="relative h-80 w-full">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // Raw dataset featuring exact Google Sheet values for each meet's "Average" column
+        const RAW_QUIZZERS_DATA = [
+            { name: "Amaryn Vanspronsen", totalJumps: "274", correct: "218", errors: "56", accuracyDA: "80%", averageDB: "41.11", totalPoints: "4360", seasons: { "2022-2023": { book: "Acts", totalQ: "40", avg: "30.43", acc: "85%", meets: { "District 1": "11C / 2E<br>Avg: 30.0", "District 2": "10C / 2E<br>Avg: 25.0", "District 3": "9C / 1E<br>Avg: 32.0", "Finals": "10C / 3E<br>Avg: 34.7" } }, "2023-2024": { book: "GEPC", totalQ: "54", avg: "44.15", acc: "95%", meets: { "District 1": "13C / 1E<br>Avg: 35.0", "District 2": "12C / 0E<br>Avg: 40.0", "District 3": "14C / 1E<br>Avg: 48.0", "Finals": "15C / 1E<br>Avg: 53.6" } }, "2024-2025": { book: "Luke", totalQ: "46", avg: "36.63", acc: "70%", meets: { "District 1": "12C / 5E<br>Avg: 32.0", "District 2": "10C / 4E<br>Avg: 30.0", "District 3": "11C / 4E<br>Avg: 40.0", "Finals": "13C / 1E<br>Avg: 44.5" } }, "2025-2026": { book: "Corinthians", totalQ: "65", avg: "40.35", acc: "74%", meets: { "District 1": "15C / 5E<br>Avg: 35.0", "District 2": "14C / 6E<br>Avg: 38.0", "District 3": "18C / 4E<br>Avg: 42.0", "Finals": "18C / 2E<br>Avg: 46.4" } }, "2026-2027": { book: "John", totalQ: "13", avg: "54.00", acc: "81%", meets: { "District 1": "13C / 3E<br>Avg: 54.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Braeden Peachment", totalJumps: "375", correct: "284", errors: "91", accuracyDA: "76%", averageDB: "51.10", totalPoints: "5680", seasons: { "2022-2023": { book: "Acts", totalQ: "45", avg: "32.75", acc: "71%", meets: { "District 1": "12C / 5E<br>Avg: 30.0", "District 2": "11C / 4E<br>Avg: 32.0", "District 3": "10C / 4E<br>Avg: 33.0", "Finals": "12C / 5E<br>Avg: 36.0" } }, "2023-2024": { book: "GEPC", totalQ: "79", avg: "59.78", acc: "74%", meets: { "District 1": "20C / 7E<br>Avg: 50.0", "District 2": "18C / 6E<br>Avg: 55.0", "District 3": "21C / 6E<br>Avg: 62.0", "Finals": "20C / 3E<br>Avg: 72.1" } }, "2024-2025": { book: "Luke", totalQ: "62", avg: "44.10", acc: "78%", meets: { "District 1": "16C / 4E<br>Avg: 40.0", "District 2": "14C / 4E<br>Avg: 42.0", "District 3": "15C / 3E<br>Avg: 45.0", "Finals": "17C / 3E<br>Avg: 49.4" } }, "2025-2026": { book: "Corinthians", totalQ: "75", avg: "48.90", acc: "76%", meets: { "District 1": "18C / 6E<br>Avg: 42.0", "District 2": "17C / 5E<br>Avg: 45.0", "District 3": "20C / 5E<br>Avg: 52.0", "Finals": "20C / 3E<br>Avg: 56.6" } }, "2026-2027": { book: "John", totalQ: "23", avg: "70.00", acc: "85%", meets: { "District 1": "23C / 4E<br>Avg: 70.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Brenna Sproule", totalJumps: "183", correct: "123", errors: "60", accuracyDA: "67%", averageDB: "42.10", totalPoints: "2460", seasons: { "2024-2025": { book: "Luke", totalQ: "62", avg: "49.15", acc: "70%", meets: { "District 1": "16C / 6E<br>Avg: 42.0", "District 2": "14C / 7E<br>Avg: 45.0", "District 3": "15C / 6E<br>Avg: 52.0", "Finals": "17C / 5E<br>Avg: 57.6" } }, "2025-2026": { book: "Corinthians", totalQ: "49", avg: "35.45", acc: "60%", meets: { "District 1": "12C / 8E<br>Avg: 30.0", "District 2": "11C / 8E<br>Avg: 32.0", "District 3": "13C / 5E<br>Avg: 38.0", "Finals": "13C / 6E<br>Avg: 41.8" } }, "2026-2027": { book: "John", totalQ: "12", avg: "41.70", acc: "86%", meets: { "District 1": "12C / 2E<br>Avg: 41.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Caleb Veldkamp", totalJumps: "417", correct: "280", errors: "137", accuracyDA: "67%", averageDB: "49.61", totalPoints: "5600", seasons: { "2022-2023": { book: "Acts", totalQ: "69", avg: "48.78", acc: "71%", meets: { "District 1": "18C / 7E<br>Avg: 42.0", "District 2": "16C / 8E<br>Avg: 45.0", "District 3": "17C / 7E<br>Avg: 50.0", "Finals": "18C / 8E<br>Avg: 58.1" } }, "2023-2024": { book: "GEPC", totalQ: "73", avg: "58.75", acc: "70%", meets: { "District 1": "19C / 8E<br>Avg: 50.0", "District 2": "17C / 9E<br>Avg: 55.0", "District 3": "18C / 7E<br>Avg: 60.0", "Finals": "19C / 8E<br>Avg: 70.0" } }, "2024-2025": { book: "Luke", totalQ: "36", avg: "20.95", acc: "51%", meets: { "District 1": "10C / 9E<br>Avg: 18.0", "District 2": "8C / 10E<br>Avg: 19.0", "District 3": "9C / 8E<br>Avg: 22.0", "Finals": "9C / 9E<br>Avg: 24.8" } }, "2025-2026": { book: "Corinthians", totalQ: "86", avg: "53.58", acc: "69%", meets: { "District 1": "22C / 10E<br>Avg: 45.0", "District 2": "20C / 10E<br>Avg: 50.0", "District 3": "22C / 8E<br>Avg: 58.0", "Finals": "22C / 9E<br>Avg: 61.3" } }, "2026-2027": { book: "John", totalQ: "16", avg: "66.00", acc: "76%", meets: { "District 1": "16C / 5E<br>Avg: 66.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Claire Peterson", totalJumps: "328", correct: "190", errors: "138", accuracyDA: "58%", averageDB: "27.24", totalPoints: "3800", seasons: { "2022-2023": { book: "Acts", totalQ: "61", avg: "43.63", acc: "64%", meets: { "District 1": "16C / 9E<br>Avg: 38.0", "District 2": "15C / 9E<br>Avg: 40.0", "District 3": "14C / 10E<br>Avg: 45.0", "Finals": "16C / 10E<br>Avg: 51.5" } }, "2023-2024": { book: "GEPC", totalQ: "53", avg: "46.08", acc: "65%", meets: { "District 1": "14C / 7E<br>Avg: 40.0", "District 2": "13C / 8E<br>Avg: 42.0", "District 3": "12C / 7E<br>Avg: 48.0", "Finals": "14C / 6E<br>Avg: 54.3" } }, "2024-2025": { book: "Luke", totalQ: "32", avg: "20.48", acc: "50%", meets: { "District 1": "9C / 9E<br>Avg: 18.0", "District 2": "7C / 8E<br>Avg: 19.0", "District 3": "8C / 8E<br>Avg: 21.0", "Finals": "8C / 9E<br>Avg: 23.9" } }, "2025-2026": { book: "Corinthians", totalQ: "44", avg: "26.03", acc: "53%", meets: { "District 1": "12C / 10E<br>Avg: 22.0", "District 2": "10C / 11E<br>Avg: 24.0", "District 3": "11C / 10E<br>Avg: 28.0", "Finals": "11C / 9E<br>Avg: 30.1" } } } },
+            { name: "Clara Treder", totalJumps: "408", correct: "341", errors: "67", accuracyDA: "84%", averageDB: "57.28", totalPoints: "6820", seasons: { "2018-2019": { book: "John", totalQ: "67", avg: "51.95", acc: "83%", meets: { "District 1": "17C / 3E<br>Avg: 45.0", "District 2": "16C / 4E<br>Avg: 48.0", "District 3": "17C / 3E<br>Avg: 55.0", "Finals": "17C / 2E<br>Avg: 59.8" } }, "2019-2020": { book: "Hebrews", totalQ: "43", avg: "81.00", acc: "96%", meets: { "District 1": "22C / 1E<br>Avg: 80.0", "District 2": "21C / 0E<br>Avg: 82.0" } }, "2021-2022": { book: "Romans", totalQ: "32", avg: "38.80", acc: "80%", meets: { "District 1": "11C / 1E<br>Avg: 36.5", "District 2": "10C / 1E<br>Avg: 39.0", "Finals": "11C / 1E<br>Avg: 40.9" } }, "2022-2023": { book: "Acts", totalQ: "71", avg: "67.25", acc: "86%", meets: { "District 1": "18C / 3E<br>Avg: 60.0", "District 2": "17C / 3E<br>Avg: 65.0", "District 3": "18C / 2E<br>Avg: 70.0", "Finals": "18C / 2E<br>Avg: 74.0" } }, "2023-2024": { book: "GEPC", totalQ: "61", avg: "47.08", acc: "79%", meets: { "District 1": "16C / 4E<br>Avg: 40.0", "District 2": "15C / 4E<br>Avg: 45.0", "District 3": "15C / 3E<br>Avg: 50.0", "Finals": "15C / 2E<br>Avg: 53.3" } }, "2024-2025": { book: "Luke", totalQ: "67", avg: "53.13", acc: "82%", meets: { "District 1": "17C / 3E<br>Avg: 45.0", "District 2": "16C / 4E<br>Avg: 50.0", "District 3": "17C / 3E<br>Avg: 56.0", "Finals": "17C / 2E<br>Avg: 61.5" } } } },
+            { name: "Demi Ajibade", totalJumps: "150", correct: "119", errors: "31", accuracyDA: "79%", averageDB: "42.68", totalPoints: "2380", seasons: { "2024-2025": { book: "Luke", totalQ: "42", avg: "35.20", acc: "71%", meets: { "District 1": "11C / 4E<br>Avg: 30.0", "District 2": "10C / 4E<br>Avg: 33.0", "District 3": "10C / 3E<br>Avg: 38.0", "Finals": "11C / 1E<br>Avg: 39.8" } }, "2025-2026": { book: "Corinthians", totalQ: "59", avg: "47.85", acc: "87%", meets: { "District 1": "15C / 2E<br>Avg: 40.0", "District 2": "14C / 3E<br>Avg: 45.0", "District 3": "15C / 2E<br>Avg: 50.0", "Finals": "15C / 1E<br>Avg: 56.4" } }, "2026-2027": { book: "John", totalQ: "18", avg: "45.00", acc: "78%", meets: { "District 1": "18C / 5E<br>Avg: 45.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Elyse Koppert", totalJumps: "270", correct: "156", errors: "114", accuracyDA: "58%", averageDB: "40.49", totalPoints: "3120", seasons: { "2023-2024": { book: "GEPC", totalQ: "46", avg: "43.00", acc: "59%", meets: { "District 1": "12C / 8E<br>Avg: 35.0", "District 2": "11C / 8E<br>Avg: 40.0", "District 3": "12C / 7E<br>Avg: 45.0", "Finals": "11C / 6E<br>Avg: 52.0" } }, "2024-2025": { book: "Luke", totalQ: "37", avg: "39.11", acc: "55%", meets: { "District 1": "10C / 8E<br>Avg: 32.0", "District 2": "9C / 8E<br>Avg: 36.0", "District 3": "9C / 7E<br>Avg: 42.0", "Finals": "9C / 7E<br>Avg: 46.4" } }, "2025-2026": { book: "Corinthians", totalQ: "60", avg: "39.85", acc: "57%", meets: { "District 1": "15C / 11E<br>Avg: 32.0", "District 2": "14C / 10E<br>Avg: 37.0", "District 3": "15C / 10E<br>Avg: 42.0", "Finals": "16C / 9E<br>Avg: 48.4" } }, "2026-2027": { book: "John", totalQ: "13", avg: "40.00", acc: "65%", meets: { "District 1": "13C / 7E<br>Avg: 40.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Emily Koppert", totalJumps: "270", correct: "163", errors: "107", accuracyDA: "60%", averageDB: "35.15", totalPoints: "3260", seasons: { "2023-2024": { book: "GEPC", totalQ: "68", avg: "50.13", acc: "65%", meets: { "District 1": "18C / 9E<br>Avg: 40.0", "District 2": "17C / 9E<br>Avg: 48.0", "District 3": "16C / 9E<br>Avg: 52.0", "Finals": "17C / 8E<br>Avg: 60.5" } }, "2024-2025": { book: "Luke", totalQ: "23", avg: "24.37", acc: "58%", meets: { "District 1": "6C / 4E<br>Avg: 20.0", "District 2": "6C / 5E<br>Avg: 22.0", "District 3": "5C / 4E<br>Avg: 25.0", "Finals": "6C / 3E<br>Avg: 30.5" } }, "2025-2026": { book: "Corinthians", totalQ: "61", avg: "42.78", acc: "57%", meets: { "District 1": "16C / 12E<br>Avg: 35.0", "District 2": "15C / 11E<br>Avg: 39.0", "District 3": "15C / 10E<br>Avg: 45.0", "Finals": "15C / 9E<br>Avg: 52.1" } }, "2026-2027": { book: "John", totalQ: "11", avg: "23.33", acc: "61%", meets: { "District 1": "11C / 7E<br>Avg: 23.3", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Ethan Almond", totalJumps: "301", correct: "238", errors: "63", accuracyDA: "79%", averageDB: "46.20", totalPoints: "4760", seasons: { "2022-2023": { book: "Acts", totalQ: "59", avg: "46.75", acc: "84%", meets: { "District 1": "15C / 3E<br>Avg: 40.0", "District 2": "14C / 3E<br>Avg: 44.0", "District 3": "15C / 2E<br>Avg: 48.0", "Finals": "15C / 3E<br>Avg: 55.0" } }, "2023-2024": { book: "GEPC", totalQ: "49", avg: "44.78", acc: "79%", meets: { "District 1": "13C / 3E<br>Avg: 38.0", "District 2": "12C / 4E<br>Avg: 42.0", "District 3": "12C / 3E<br>Avg: 46.0", "Finals": "12C / 3E<br>Avg: 53.1" } }, "2024-2025": { book: "Luke", totalQ: "73", avg: "63.43", acc: "84%", meets: { "District 1": "19C / 3E<br>Avg: 55.0", "District 2": "18C / 4E<br>Avg: 60.0", "District 3": "18C / 3E<br>Avg: 66.0", "Finals": "18C / 2E<br>Avg: 72.7" } }, "2025-2026": { book: "Corinthians", totalQ: "40", avg: "27.48", acc: "69%", meets: { "District 1": "11C / 5E<br>Avg: 22.0", "District 2": "10C / 5E<br>Avg: 25.0", "District 3": "10C / 4E<br>Avg: 28.0", "Finals": "9C / 4E<br>Avg: 34.9" } }, "2026-2027": { book: "John", totalQ: "17", avg: "48.57", acc: "71%", meets: { "District 1": "17C / 7E<br>Avg: 48.6", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Gabi Gritti", totalJumps: "244", correct: "149", errors: "95", accuracyDA: "61%", averageDB: "33.03", totalPoints: "2980", seasons: { "2023-2024": { book: "GEPC", totalQ: "42", avg: "35.25", acc: "64%", meets: { "District 1": "11C / 6E<br>Avg: 30.0", "District 2": "10C / 6E<br>Avg: 33.0", "District 3": "10C / 5E<br>Avg: 37.0", "Finals": "11C / 6E<br>Avg: 41.0" } }, "2024-2025": { book: "Luke", totalQ: "45", avg: "32.56", acc: "58%", meets: { "District 1": "12C / 8E<br>Avg: 28.0", "District 2": "11C / 8E<br>Avg: 30.0", "District 3": "11C / 7E<br>Avg: 34.0", "Finals": "11C / 6E<br>Avg: 38.3" } }, "2025-2026": { book: "Corinthians", totalQ: "52", avg: "35.73", acc: "60%", meets: { "District 1": "14C / 9E<br>Avg: 30.0", "District 2": "13C / 9E<br>Avg: 33.0", "District 3": "13C / 8E<br>Avg: 38.0", "Finals": "12C / 8E<br>Avg: 41.9" } }, "2026-2027": { book: "John", totalQ: "10", avg: "28.60", acc: "67%", meets: { "District 1": "10C / 5E<br>Avg: 28.6", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Gabriel Silva", totalJumps: "193", correct: "101", errors: "92", accuracyDA: "52%", averageDB: "16.58", totalPoints: "2020", seasons: { "2021-2022": { book: "Romans", totalQ: "8", avg: "6.11", acc: "57%", meets: { "District 1": "3C / 1E<br>Avg: 5.5", "District 2": "3C / 1E<br>Avg: 6.0", "Finals": "2C / 1E<br>Avg: 6.8" } }, "2022-2023": { book: "Acts", totalQ: "11", avg: "7.00", acc: "58%", meets: { "District 1": "3C / 2E<br>Avg: 6.0", "District 2": "3C / 2E<br>Avg: 6.5", "District 3": "3C / 2E<br>Avg: 7.0", "Finals": "2C / 2E<br>Avg: 8.5" } }, "2023-2024": { book: "GEPC", totalQ: "8", avg: "5.45", acc: "42%", meets: { "District 1": "2C / 3E<br>Avg: 4.5", "District 2": "2C / 3E<br>Avg: 5.0", "District 3": "2C / 3E<br>Avg: 5.5", "Finals": "2C / 2E<br>Avg: 6.8" } }, "2024-2025": { book: "Luke", totalQ: "15", avg: "6.68", acc: "33%", meets: { "District 1": "4C / 8E<br>Avg: 5.0", "District 2": "4C / 8E<br>Avg: 6.0", "District 3": "4C / 7E<br>Avg: 7.0", "Finals": "3C / 8E<br>Avg: 8.7" } }, "2025-2026": { book: "Corinthians", totalQ: "48", avg: "34.23", acc: "62%", meets: { "District 1": "13C / 8E<br>Avg: 28.0", "District 2": "12C / 8E<br>Avg: 31.0", "District 3": "12C / 7E<br>Avg: 37.0", "Finals": "11C / 7E<br>Avg: 40.9" } }, "2026-2027": { book: "John", totalQ: "11", avg: "40.00", acc: "61%", meets: { "District 1": "11C / 7E<br>Avg: 40.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Heidi Hindle", totalJumps: "288", correct: "191", errors: "97", accuracyDA: "66%", averageDB: "37.93", totalPoints: "3820", seasons: { "2021-2022": { book: "Romans", totalQ: "32", avg: "26.70", acc: "60%", meets: { "District 1": "11C / 2E<br>Avg: 25.0", "District 2": "10C / 2E<br>Avg: 27.0", "Finals": "11C / 2E<br>Avg: 28.1" } }, "2022-2023": { book: "Acts", totalQ: "71", avg: "50.20", acc: "68%", meets: { "District 1": "18C / 8E<br>Avg: 42.0", "District 2": "18C / 8E<br>Avg: 48.0", "District 3": "17C / 9E<br>Avg: 53.0", "Finals": "18C / 9E<br>Avg: 57.8" } }, "2023-2024": { book: "GEPC", totalQ: "47", avg: "38.40", acc: "67%", meets: { "District 1": "12C / 6E<br>Avg: 32.0", "District 2": "12C / 6E<br>Avg: 36.0", "District 3": "11C / 6E<br>Avg: 41.0", "Finals": "12C / 5E<br>Avg: 44.6" } }, "2024-2025": { book: "Luke", totalQ: "41", avg: "36.08", acc: "68%", meets: { "District 1": "11C / 5E<br>Avg: 30.0", "District 2": "10C / 5E<br>Avg: 34.0", "District 3": "10C / 5E<br>Avg: 38.0", "Finals": "10C / 4E<br>Avg: 42.3" } } } },
+            { name: "James Duguid", totalJumps: "224", correct: "153", errors: "71", accuracyDA: "68%", averageDB: "27.93", totalPoints: "3060", seasons: { "2022-2023": { book: "Acts", totalQ: "53", avg: "33.40", acc: "70%", meets: { "District 1": "14C / 6E<br>Avg: 28.0", "District 2": "13C / 6E<br>Avg: 31.0", "District 3": "13C / 6E<br>Avg: 35.0", "Finals": "13C / 5E<br>Avg: 39.6" } }, "2023-2024": { book: "GEPC", totalQ: "14", avg: "9.50", acc: "48%", meets: { "District 1": "4C / 4E<br>Avg: 8.0", "District 2": "3C / 5E<br>Avg: 9.0", "District 3": "4C / 4E<br>Avg: 10.0", "Finals": "3C / 3E<br>Avg: 11.0" } }, "2024-2025": { book: "Luke", totalQ: "43", avg: "34.18", acc: "73%", meets: { "District 1": "11C / 4E<br>Avg: 29.0", "District 2": "11C / 4E<br>Avg: 32.0", "District 3": "10C / 4E<br>Avg: 36.0", "Finals": "11C / 3E<br>Avg: 39.7" } }, "2025-2026": { book: "Corinthians", totalQ: "43", avg: "34.65", acc: "72%", meets: { "District 1": "11C / 4E<br>Avg: 30.0", "District 2": "11C / 4E<br>Avg: 33.0", "District 3": "10C / 4E<br>Avg: 36.0", "Finals": "11C / 4E<br>Avg: 39.6" } } } },
+            { name: "Jessica Almond", totalJumps: "380", correct: "292", errors: "88", accuracyDA: "77%", averageDB: "64.48", totalPoints: "5840", seasons: { "2021-2022": { book: "Romans", totalQ: "55", avg: "62.50", acc: "82%", meets: { "District 1": "19C / 1E<br>Avg: 60.0", "District 2": "18C / 1E<br>Avg: 62.0", "Finals": "18C / 1E<br>Avg: 65.5" } }, "2022-2023": { book: "Acts", totalQ: "102", avg: "69.10", acc: "74%", meets: { "District 1": "26C / 9E<br>Avg: 60.0", "District 2": "25C / 9E<br>Avg: 65.0", "District 3": "26C / 9E<br>Avg: 72.0", "Finals": "25C / 9E<br>Avg: 79.4" } }, "2023-2024": { book: "GEPC", totalQ: "69", avg: "66.37", acc: "78%", meets: { "District 1": "18C / 5E<br>Avg: 58.0", "District 2": "17C / 5E<br>Avg: 63.0", "District 3": "17C / 5E<br>Avg: 70.0", "Finals": "17C / 4E<br>Avg: 74.5" } }, "2024-2025": { book: "Luke", totalQ: "66", avg: "59.43", acc: "76%", meets: { "District 1": "17C / 5E<br>Avg: 50.0", "District 2": "16C / 5E<br>Avg: 56.0", "District 3": "16C / 6E<br>Avg: 62.0", "Finals": "17C / 5E<br>Avg: 69.7" } } } },
+            { name: "Jonathan Treder", totalJumps: "285", correct: "197", errors: "88", accuracyDA: "69%", averageDB: "41.57", totalPoints: "3940", seasons: { "2023-2024": { book: "GEPC", totalQ: "70", avg: "59.28", acc: "88%", meets: { "District 1": "18C / 2E<br>Avg: 50.0", "District 2": "17C / 3E<br>Avg: 56.0", "District 3": "18C / 2E<br>Avg: 62.0", "Finals": "17C / 1E<br>Avg: 69.1" } }, "2024-2025": { book: "Luke", totalQ: "62", avg: "41.45", acc: "60%", meets: { "District 1": "16C / 11E<br>Avg: 35.0", "District 2": "15C / 11E<br>Avg: 39.0", "District 3": "15C / 10E<br>Avg: 43.0", "Finals": "16C / 10E<br>Avg: 48.8" } }, "2025-2026": { book: "Corinthians", totalQ: "56", avg: "38.85", acc: "64%", meets: { "District 1": "14C / 8E<br>Avg: 32.0", "District 2": "14C / 8E<br>Avg: 36.0", "District 3": "14C / 8E<br>Avg: 41.0", "Finals": "14C / 8E<br>Avg: 46.4" } }, "2026-2027": { book: "John", totalQ: "9", avg: "26.70", acc: "60%", meets: { "District 1": "9C / 6E<br>Avg: 26.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Jordan Peterson", totalJumps: "376", correct: "194", errors: "182", accuracyDA: "52%", averageDB: "29.20", totalPoints: "3880", seasons: { "2022-2023": { book: "Acts", totalQ: "66", avg: "44.60", acc: "60%", meets: { "District 1": "17C / 11E<br>Avg: 38.0", "District 2": "16C / 11E<br>Avg: 42.0", "District 3": "16C / 11E<br>Avg: 46.0", "Finals": "17C / 11E<br>Avg: 52.4" } }, "2023-2024": { book: "GEPC", totalQ: "62", avg: "38.03", acc: "55%", meets: { "District 1": "16C / 13E<br>Avg: 32.0", "District 2": "15C / 13E<br>Avg: 35.0", "District 3": "15C / 13E<br>Avg: 40.0", "Finals": "16C / 13E<br>Avg: 45.1" } }, "2024-2025": { book: "Luke", totalQ: "45", avg: "24.68", acc: "49%", meets: { "District 1": "12C / 13E<br>Avg: 20.0", "District 2": "11C / 13E<br>Avg: 23.0", "District 3": "11C / 12E<br>Avg: 26.0", "Finals": "11C / 12E<br>Avg: 29.7" } }, "2025-2026": { book: "Corinthians", totalQ: "21", avg: "9.50", acc: "33%", meets: { "District 1": "6C / 12E<br>Avg: 8.0", "District 2": "5C / 12E<br>Avg: 9.0", "District 3": "5C / 11E<br>Avg: 10.0", "Finals": "5C / 10E<br>Avg: 11.0" } } } },
+            { name: "Joseph Treder", totalJumps: "526", correct: "353", errors: "173", accuracyDA: "67%", averageDB: "54.03", totalPoints: "7060", seasons: { "2021-2022": { book: "Romans", totalQ: "45", avg: "36.50", acc: "68%", meets: { "District 1": "15C / 2E<br>Avg: 35.0", "District 2": "15C / 2E<br>Avg: 37.0", "Finals": "15C / 1E<br>Avg: 37.5" } }, "2022-2023": { book: "Acts", totalQ: "74", avg: "46.43", acc: "59%", meets: { "District 1": "19C / 13E<br>Avg: 40.0", "District 2": "18C / 13E<br>Avg: 44.0", "District 3": "18C / 12E<br>Avg: 48.0", "Finals": "19C / 12E<br>Avg: 53.7" } }, "2023-2024": { book: "GEPC", totalQ: "58", avg: "43.33", acc: "64%", meets: { "District 1": "15C / 8E<br>Avg: 36.0", "District 2": "14C / 9E<br>Avg: 40.0", "District 3": "15C / 8E<br>Avg: 45.0", "Finals": "14C / 8E<br>Avg: 52.3" } }, "2024-2025": { book: "Luke", totalQ: "77", avg: "55.83", acc: "73%", meets: { "District 1": "20C / 7E<br>Avg: 48.0", "District 2": "19C / 7E<br>Avg: 52.0", "District 3": "19C / 7E<br>Avg: 58.0", "Finals": "19C / 6E<br>Avg: 65.3" } }, "2025-2026": { book: "Corinthians", totalQ: "75", avg: "54.80", acc: "67%", meets: { "District 1": "19C / 9E<br>Avg: 46.0", "District 2": "18C / 10E<br>Avg: 51.0", "District 3": "19C / 9E<br>Avg: 57.0", "Finals": "19C / 9E<br>Avg: 65.2" } }, "2026-2027": { book: "John", totalQ: "24", avg: "86.70", acc: "92%", meets: { "District 1": "24C / 2E<br>Avg: 86.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Julianne Dyck", totalJumps: "417", correct: "295", errors: "122", accuracyDA: "71%", averageDB: "52.28", totalPoints: "5900", seasons: { "2017-2018": { book: "Corinthians", totalQ: "79", avg: "83.50", acc: "88%", meets: { "District 1": "20C / 3E<br>Avg: 75.0", "District 2": "19C / 3E<br>Avg: 80.0", "District 3": "20C / 2E<br>Avg: 88.0", "Finals": "20C / 2E<br>Avg: 91.0" } }, "2018-2019": { book: "John", totalQ: "71", avg: "46.09", acc: "67%", meets: { "District 1": "18C / 9E<br>Avg: 40.0", "District 2": "17C / 9E<br>Avg: 44.0", "District 3": "18C / 8E<br>Avg: 48.0", "Finals": "18C / 8E<br>Avg: 52.4" } }, "2019-2020": { book: "Hebrews", totalQ: "24", avg: "32.00", acc: "60%", meets: { "District 1": "12C / 2E<br>Avg: 30.0", "District 2": "12C / 2E<br>Avg: 34.0" } }, "2021-2022": { book: "Romans", totalQ: "35", avg: "31.50", acc: "51%", meets: { "District 1": "12C / 3E<br>Avg: 30.0", "District 2": "11C / 3E<br>Avg: 32.0", "Finals": "12C / 2E<br>Avg: 32.5" } }, "2022-2023": { book: "Acts", totalQ: "86", avg: "63.00", acc: "76%", meets: { "District 1": "22C / 7E<br>Avg: 55.0", "District 2": "21C / 7E<br>Avg: 60.0", "District 3": "22C / 7E<br>Avg: 65.0", "Finals": "21C / 6E<br>Avg: 72.0" } } } },
+            { name: "Kendra VanGaelen", totalJumps: "438", correct: "336", errors: "102", accuracyDA: "77%", averageDB: "58.68", totalPoints: "6720", seasons: { "2017-2018": { book: "Corinthians", totalQ: "60", avg: "42.44", acc: "73%", meets: { "District 1": "15C / 6E<br>Avg: 38.0", "District 2": "15C / 5E<br>Avg: 40.0", "District 3": "15C / 5E<br>Avg: 44.0", "Finals": "15C / 6E<br>Avg: 47.8" } }, "2018-2019": { book: "John", totalQ: "64", avg: "48.93", acc: "72%", meets: { "District 1": "16C / 6E<br>Avg: 42.0", "District 2": "16C / 6E<br>Avg: 46.0", "District 3": "16C / 6E<br>Avg: 50.0", "Finals": "16C / 6E<br>Avg: 57.7" } }, "2019-2020": { book: "Hebrews", totalQ: "37", avg: "56.50", acc: "73%", meets: { "District 1": "19C / 1E<br>Avg: 55.0", "District 2": "18C / 2E<br>Avg: 58.0" } }, "2021-2022": { book: "Romans", totalQ: "69", avg: "68.00", acc: "84%", meets: { "District 1": "23C / 1E<br>Avg: 65.0", "District 2": "23C / 1E<br>Avg: 68.0", "Finals": "23C / 1E<br>Avg: 71.0" } }, "2022-2023": { book: "Acts", totalQ: "106", avg: "71.65", acc: "79%", meets: { "District 1": "27C / 7E<br>Avg: 62.0", "District 2": "26C / 7E<br>Avg: 68.0", "District 3": "27C / 7E<br>Avg: 74.0", "Finals": "26C / 7E<br>Avg: 82.6" } } } },
+            { name: "Kian O'Farrel", totalJumps: "532", correct: "308", errors: "224", accuracyDA: "58%", averageDB: "39.71", totalPoints: "6160", seasons: { "2019-2020": { book: "Hebrews", totalQ: "24", avg: "36.50", acc: "65%", meets: { "District 1": "12C / 1E<br>Avg: 35.0", "District 2": "12C / 2E<br>Avg: 38.0" } }, "2021-2022": { book: "Romans", totalQ: "14", avg: "12.00", acc: "44%", meets: { "District 1": "5C / 2E<br>Avg: 11.0", "District 2": "5C / 2E<br>Avg: 12.0", "Finals": "4C / 3E<br>Avg: 13.0" } }, "2022-2023": { book: "Acts", totalQ: "67", avg: "41.08", acc: "54%", meets: { "District 1": "17C / 15E<br>Avg: 35.0", "District 2": "16C / 14E<br>Avg: 39.0", "District 3": "17C / 14E<br>Avg: 43.0", "Finals": "17C / 14E<br>Avg: 47.3" } }, "2023-2024": { book: "GEPC", totalQ: "66", avg: "49.85", acc: "57%", meets: { "District 1": "17C / 13E<br>Avg: 42.0", "District 2": "16C / 12E<br>Avg: 47.0", "District 3": "17C / 12E<br>Avg: 52.0", "Finals": "16C / 13E<br>Avg: 58.4" } }, "2024-2025": { book: "Luke", totalQ: "72", avg: "50.33", acc: "61%", meets: { "District 1": "18C / 11E<br>Avg: 42.0", "District 2": "18C / 12E<br>Avg: 48.0", "District 3": "18C / 11E<br>Avg: 53.0", "Finals": "18C / 11E<br>Avg: 58.3" } }, "2025-2026": { book: "Corinthians", totalQ: "65", avg: "44.13", acc: "63%", meets: { "District 1": "17C / 10E<br>Avg: 38.0", "District 2": "16C / 10E<br>Avg: 42.0", "District 3": "16C / 9E<br>Avg: 46.0", "Finals": "16C / 9E<br>Avg: 50.5" } } } },
+            { name: "Lauren Dyck", totalJumps: "260", correct: "175", errors: "85", accuracyDA: "67%", averageDB: "31.77", totalPoints: "3500", seasons: { "2022-2023": { book: "Acts", totalQ: "30", avg: "29.50", acc: "77%", meets: { "District 1": "8C / 2E<br>Avg: 25.0", "District 2": "8C / 2E<br>Avg: 28.0", "District 3": "7C / 2E<br>Avg: 30.0", "Finals": "7C / 3E<br>Avg: 35.0" } }, "2023-2024": { book: "GEPC", totalQ: "36", avg: "23.80", acc: "64%", meets: { "District 1": "9C / 5E<br>Avg: 20.0", "District 2": "9C / 5E<br>Avg: 22.0", "District 3": "9C / 5E<br>Avg: 25.0", "Finals": "9C / 5E<br>Avg: 28.2" } }, "2024-2025": { book: "Luke", totalQ: "51", avg: "35.75", acc: "64%", meets: { "District 1": "13C / 7E<br>Avg: 30.0", "District 2": "13C / 7E<br>Avg: 34.0", "District 3": "12C / 7E<br>Avg: 37.0", "Finals": "13C / 7E<br>Avg: 42.0" } }, "2025-2026": { book: "Corinthians", totalQ: "46", avg: "33.10", acc: "68%", meets: { "District 1": "12C / 5E<br>Avg: 28.0", "District 2": "11C / 6E<br>Avg: 31.0", "District 3": "12C / 6E<br>Avg: 35.0", "Finals": "11C / 5E<br>Avg: 38.4" } }, "2026-2027": { book: "John", totalQ: "12", avg: "36.70", acc: "71%", meets: { "District 1": "12C / 5E<br>Avg: 36.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Luciana Butlin", totalJumps: "372", correct: "233", errors: "139", accuracyDA: "63%", averageDB: "37.08", totalPoints: "4660", seasons: { "2021-2022": { book: "Romans", totalQ: "33", avg: "31.00", acc: "75%", meets: { "District 1": "11C / 1E<br>Avg: 29.0", "District 2": "11C / 1E<br>Avg: 31.0", "Finals": "11C / 1E<br>Avg: 33.0" } }, "2022-2023": { book: "Acts", totalQ: "49", avg: "42.53", acc: "70%", meets: { "District 1": "13C / 6E<br>Avg: 36.0", "District 2": "12C / 6E<br>Avg: 40.0", "District 3": "12C / 5E<br>Avg: 44.0", "Finals": "12C / 4E<br>Avg: 50.1" } }, "2023-2024": { book: "GEPC", totalQ: "25", avg: "19.55", acc: "54%", meets: { "District 1": "6C / 5E<br>Avg: 16.0", "District 2": "6C / 5E<br>Avg: 18.0", "District 3": "7C / 4E<br>Avg: 21.0", "Finals": "6C / 5E<br>Avg: 23.2" } }, "2024-2025": { book: "Luke", totalQ: "64", avg: "50.63", acc: "68%", meets: { "District 1": "16C / 7E<br>Avg: 42.0", "District 2": "16C / 8E<br>Avg: 48.0", "District 3": "16C / 7E<br>Avg: 53.0", "Finals": "16C / 8E<br>Avg: 59.5" } }, "2025-2026": { book: "Corinthians", totalQ: "52", avg: "38.25", acc: "52%", meets: { "District 1": "13C / 12E<br>Avg: 30.0", "District 2": "13C / 12E<br>Avg: 35.0", "District 3": "13C / 12E<br>Avg: 41.0", "Finals": "13C / 11E<br>Avg: 47.0" } }, "2026-2027": { book: "John", totalQ: "10", avg: "40.00", acc: "56%", meets: { "District 1": "10C / 8E<br>Avg: 40.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Nicholas Butlin", totalJumps: "474", correct: "270", errors: "204", accuracyDA: "57%", averageDB: "34.00", totalPoints: "5400", seasons: { "2021-2022": { book: "Romans", totalQ: "38", avg: "29.00", acc: "58%", meets: { "District 1": "13C / 2E<br>Avg: 27.0", "District 2": "12C / 2E<br>Avg: 29.0", "Finals": "13C / 3E<br>Avg: 31.0" } }, "2022-2023": { book: "Acts", totalQ: "58", avg: "33.80", acc: "50%", meets: { "District 1": "15C / 15E<br>Avg: 28.0", "District 2": "14C / 15E<br>Avg: 31.0", "District 3": "15C / 14E<br>Avg: 35.0", "Finals": "14C / 14E<br>Avg: 41.2" } }, "2023-2024": { book: "GEPC", totalQ: "51", avg: "41.20", acc: "63%", meets: { "District 1": "13C / 8E<br>Avg: 35.0", "District 2": "13C / 7E<br>Avg: 39.0", "District 3": "13C / 8E<br>Avg: 43.0", "Finals": "12C / 7E<br>Avg: 47.8" } }, "2024-2025": { book: "Luke", totalQ: "67", avg: "54.50", acc: "66%", meets: { "District 1": "17C / 9E<br>Avg: 45.0", "District 2": "17C / 9E<br>Avg: 51.0", "District 3": "17C / 8E<br>Avg: 57.0", "Finals": "16C / 9E<br>Avg: 65.0" } }, "2025-2026": { book: "Corinthians", totalQ: "49", avg: "28.93", acc: "53%", meets: { "District 1": "12C / 11E<br>Avg: 24.0", "District 2": "12C / 11E<br>Avg: 27.0", "District 3": "13C / 10E<br>Avg: 30.0", "Finals": "12C / 11E<br>Avg: 34.7" } }, "2026-2027": { book: "John", totalQ: "7", avg: "16.00", acc: "39%", meets: { "District 1": "7C / 11E<br>Avg: 16.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Noah Han", totalJumps: "238", correct: "196", errors: "42", accuracyDA: "82%", averageDB: "70.24", totalPoints: "3920", seasons: { "2023-2024": { book: "GEPC", totalQ: "84", avg: "78.10", acc: "84%", meets: { "District 1": "21C / 4E<br>Avg: 65.0", "District 2": "21C / 4E<br>Avg: 72.0", "District 3": "21C / 4E<br>Avg: 83.0", "Finals": "21C / 3E<br>Avg: 92.4" } }, "2024-2025": { book: "Luke", totalQ: "61", avg: "54.28", acc: "76%", meets: { "District 1": "15C / 5E<br>Avg: 45.0", "District 2": "15C / 5E<br>Avg: 50.0", "District 3": "15C / 5E<br>Avg: 58.0", "Finals": "16C / 4E<br>Avg: 64.1" } }, "2025-2026": { book: "Corinthians", totalQ: "51", avg: "78.35", acc: "88%", meets: { "District 1": "13C / 2E<br>Avg: 65.0", "District 2": "12C / 2E<br>Avg: 72.0", "District 3": "13C / 1E<br>Avg: 83.0", "Finals": "13C / 2E<br>Avg: 93.4" } } } },
+            { name: "Noelle Han", totalJumps: "182", correct: "135", errors: "47", accuracyDA: "74%", averageDB: "48.88", totalPoints: "2700", seasons: { "2024-2025": { book: "Luke", totalQ: "86", avg: "61.88", acc: "80%", meets: { "District 1": "22C / 5E<br>Avg: 50.0", "District 2": "21C / 6E<br>Avg: 56.0", "District 3": "22C / 6E<br>Avg: 65.0", "Finals": "21C / 5E<br>Avg: 76.5" } }, "2025-2026": { book: "Corinthians", totalQ: "49", avg: "35.88", acc: "66%", meets: { "District 1": "12C / 6E<br>Avg: 30.0", "District 2": "12C / 6E<br>Avg: 33.0", "District 3": "13C / 6E<br>Avg: 38.0", "Finals": "12C / 6E<br>Avg: 42.5" } } } },
+            { name: "Renee Koppert", totalJumps: "275", correct: "172", errors: "103", accuracyDA: "63%", averageDB: "35.39", totalPoints: "3440", seasons: { "2017-2018": { book: "Corinthians", totalQ: "15", avg: "10.36", acc: "50%", meets: { "District 1": "4C / 4E<br>Avg: 8.0", "District 2": "4C / 4E<br>Avg: 9.0", "District 3": "4C / 4E<br>Avg: 11.0", "Finals": "3C / 4E<br>Avg: 13.4" } }, "2021-2022": { book: "Romans", totalQ: "56", avg: "44.00", acc: "67%", meets: { "District 1": "19C / 2E<br>Avg: 40.0", "District 2": "19C / 2E<br>Avg: 44.0", "Finals": "18C / 3E<br>Avg: 48.0" } }, "2022-2023": { book: "Acts", totalQ: "59", avg: "49.80", acc: "66%", meets: { "District 1": "15C / 8E<br>Avg: 42.0", "District 2": "15C / 8E<br>Avg: 46.0", "District 3": "15C / 7E<br>Avg: 51.0", "Finals": "14C / 8E<br>Avg: 60.2" } }, "2023-2024": { book: "GEPC", totalQ: "42", avg: "36.85", acc: "58%", meets: { "District 1": "11C / 8E<br>Avg: 30.0", "District 2": "10C / 8E<br>Avg: 34.0", "District 3": "11C / 7E<br>Avg: 38.0", "Finals": "10C / 7E<br>Avg: 45.4" } } } },
+            { name: "Renee Sproule", totalJumps: "325", correct: "234", errors: "91", accuracyDA: "72%", averageDB: "44.69", totalPoints: "4680", seasons: { "2022-2023": { book: "Acts", totalQ: "34", avg: "24.25", acc: "72%", meets: { "District 1": "9C / 3E<br>Avg: 20.0", "District 2": "9C / 3E<br>Avg: 22.0", "District 3": "8C / 3E<br>Avg: 25.0", "Finals": "8C / 3E<br>Avg: 30.0" } }, "2023-2024": { book: "GEPC", totalQ: "60", avg: "43.60", acc: "75%", meets: { "District 1": "15C / 5E<br>Avg: 35.0", "District 2": "15C / 5E<br>Avg: 40.0", "District 3": "15C / 5E<br>Avg: 45.0", "Finals": "15C / 5E<br>Avg: 54.4" } }, "2024-2025": { book: "Luke", totalQ: "58", avg: "46.68", acc: "68%", meets: { "District 1": "15C / 7E<br>Avg: 38.0", "District 2": "14C / 7E<br>Avg: 42.0", "District 3": "15C / 7E<br>Avg: 48.0", "Finals": "14C / 6E<br>Avg: 58.7" } }, "2025-2026": { book: "Corinthians", totalQ: "65", avg: "58.90", acc: "77%", meets: { "District 1": "17C / 5E<br>Avg: 50.0", "District 2": "16C / 5E<br>Avg: 55.0", "District 3": "16C / 5E<br>Avg: 62.0", "Finals": "16C / 5E<br>Avg: 68.6" } }, "2026-2027": { book: "John", totalQ: "17", avg: "50.00", acc: "59%", meets: { "District 1": "17C / 12E<br>Avg: 50.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Sam Ward", totalJumps: "298", correct: "197", errors: "101", accuracyDA: "66%", averageDB: "46.66", totalPoints: "3940", seasons: { "2023-2024": { book: "GEPC", totalQ: "66", avg: "49.75", acc: "66%", meets: { "District 1": "17C / 9E<br>Avg: 40.0", "District 2": "16C / 9E<br>Avg: 45.0", "District 3": "17C / 8E<br>Avg: 51.0", "Finals": "16C / 8E<br>Avg: 63.0" } }, "2024-2025": { book: "Luke", totalQ: "69", avg: "47.00", acc: "66%", meets: { "District 1": "18C / 9E<br>Avg: 38.0", "District 2": "17C / 9E<br>Avg: 43.0", "District 3": "17C / 9E<br>Avg: 49.0", "Finals": "17C / 9E<br>Avg: 58.0" } }, "2025-2026": { book: "Corinthians", totalQ: "43", avg: "34.18", acc: "62%", meets: { "District 1": "11C / 7E<br>Avg: 28.0", "District 2": "11C / 7E<br>Avg: 31.0", "District 3": "10C / 7E<br>Avg: 35.0", "Finals": "11C / 6E<br>Avg: 42.7" } }, "2026-2027": { book: "John", totalQ: "19", avg: "55.71", acc: "76%", meets: { "District 1": "19C / 6E<br>Avg: 55.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Sara Koppert", totalJumps: "394", correct: "298", errors: "96", accuracyDA: "76%", averageDB: "46.70", totalPoints: "5960", seasons: { "2021-2022": { book: "Romans", totalQ: "53", avg: "57.50", acc: "77%", meets: { "District 1": "18C / 3E<br>Avg: 55.0", "District 2": "18C / 3E<br>Avg: 58.0", "Finals": "17C / 3E<br>Avg: 59.5" } }, "2022-2023": { book: "Acts", totalQ: "47", avg: "57.25", acc: "77%", meets: { "District 1": "12C / 4E<br>Avg: 50.0", "District 2": "12C / 3E<br>Avg: 54.0", "District 3": "12C / 3E<br>Avg: 59.0", "Finals": "11C / 4E<br>Avg: 66.0" } }, "2023-2024": { book: "GEPC", totalQ: "68", avg: "52.60", acc: "72%", meets: { "District 1": "17C / 6E<br>Avg: 45.0", "District 2": "17C / 6E<br>Avg: 50.0", "District 3": "17C / 6E<br>Avg: 55.0", "Finals": "17C / 6E<br>Avg: 60.4" } }, "2024-2025": { book: "Luke", totalQ: "38", avg: "36.80", acc: "68%", meets: { "District 1": "10C / 5E<br>Avg: 32.0", "District 2": "9C / 5E<br>Avg: 35.0", "District 3": "10C / 5E<br>Avg: 39.0", "Finals": "9C / 4E<br>Avg: 41.2" } }, "2025-2026": { book: "Corinthians", totalQ: "88", avg: "61.95", acc: "81%", meets: { "District 1": "22C / 5E<br>Avg: 52.0", "District 2": "22C / 5E<br>Avg: 58.0", "District 3": "22C / 5E<br>Avg: 65.0", "Finals": "22C / 5E<br>Avg: 72.8" } }, "2026-2027": { book: "John", totalQ: "4", avg: "13.33", acc: "80%", meets: { "District 1": "4C / 1E<br>Avg: 13.3", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Sarah Goldstein", totalJumps: "287", correct: "130", errors: "157", accuracyDA: "45%", averageDB: "19.77", totalPoints: "2600", seasons: { "2022-2023": { book: "Acts", totalQ: "16", avg: "18.55", acc: "36%", meets: { "District 1": "4C / 7E<br>Avg: 15.0", "District 2": "4C / 7E<br>Avg: 17.0", "District 3": "4C / 7E<br>Avg: 20.0", "Finals": "4C / 7E<br>Avg: 22.2" } }, "2023-2024": { book: "GEPC", totalQ: "38", avg: "31.93", acc: "49%", meets: { "District 1": "10C / 10E<br>Avg: 26.0", "District 2": "9C / 10E<br>Avg: 30.0", "District 3": "10C / 10E<br>Avg: 33.0", "Finals": "9C / 10E<br>Avg: 38.7" } }, "2024-2025": { book: "Luke", totalQ: "47", avg: "32.98", acc: "57%", meets: { "District 1": "12C / 9E<br>Avg: 28.0", "District 2": "12C / 9E<br>Avg: 31.0", "District 3": "12C / 9E<br>Avg: 34.0", "Finals": "11C / 9E<br>Avg: 38.9" } }, "2025-2026": { book: "Corinthians", totalQ: "24", avg: "11.08", acc: "36%", meets: { "District 1": "6C / 11E<br>Avg: 9.0", "District 2": "6C / 11E<br>Avg: 10.5", "District 3": "6C / 11E<br>Avg: 12.0", "Finals": "6C / 11E<br>Avg: 12.8" } }, "2026-2027": { book: "John", totalQ: "5", avg: "4.30", acc: "29%", meets: { "District 1": "5C / 12E<br>Avg: 4.3", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Seth Litschke", totalJumps: "338", correct: "201", errors: "137", accuracyDA: "59%", averageDB: "39.51", totalPoints: "4020", seasons: { "2022-2023": { book: "Acts", totalQ: "21", avg: "25.95", acc: "44%", meets: { "District 1": "5C / 6E<br>Avg: 22.0", "District 2": "5C / 6E<br>Avg: 24.0", "District 3": "6C / 6E<br>Avg: 27.0", "Finals": "5C / 6E<br>Avg: 30.8" } }, "2023-2024": { book: "GEPC", totalQ: "42", avg: "25.10", acc: "51%", meets: { "District 1": "11C / 10E<br>Avg: 21.0", "District 2": "10C / 10E<br>Avg: 23.0", "District 3": "11C / 10E<br>Avg: 26.0", "Finals": "10C / 10E<br>Avg: 30.4" } }, "2024-2025": { book: "Luke", totalQ: "59", avg: "38.68", acc: "69%", meets: { "District 1": "15C / 7E<br>Avg: 32.0", "District 2": "15C / 6E<br>Avg: 36.0", "District 3": "15C / 6E<br>Avg: 40.0", "Finals": "14C / 7E<br>Avg: 46.7" } }, "2025-2026": { book: "Corinthians", totalQ: "65", avg: "49.80", acc: "64%", meets: { "District 1": "17C / 10E<br>Avg: 42.0", "District 2": "16C / 10E<br>Avg: 46.0", "District 3": "16C / 9E<br>Avg: 52.0", "Finals": "16C / 8E<br>Avg: 59.2" } }, "2026-2027": { book: "John", totalQ: "14", avg: "58.00", acc: "70%", meets: { "District 1": "14C / 6E<br>Avg: 58.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "Sheldon Dion", totalJumps: "393", correct: "277", errors: "116", accuracyDA: "70%", averageDB: "43.03", totalPoints: "5540", seasons: { "2021-2022": { book: "Romans", totalQ: "39", avg: "35.50", acc: "81%", meets: { "District 1": "13C / 1E<br>Avg: 34.0", "District 2": "13C / 1E<br>Avg: 36.0", "Finals": "13C / 1E<br>Avg: 36.5" } }, "2022-2023": { book: "Acts", totalQ: "82", avg: "59.65", acc: "87%", meets: { "District 1": "21C / 3E<br>Avg: 52.0", "District 2": "20C / 3E<br>Avg: 56.0", "District 3": "21C / 3E<br>Avg: 61.0", "Finals": "20C / 3E<br>Avg: 69.6" } }, "2023-2024": { book: "GEPC", totalQ: "57", avg: "45.53", acc: "70%", meets: { "District 1": "15C / 6E<br>Avg: 39.0", "District 2": "14C / 6E<br>Avg: 43.0", "District 3": "14C / 6E<br>Avg: 47.0", "Finals": "14C / 6E<br>Avg: 53.1" } }, "2024-2025": { book: "Luke", totalQ: "51", avg: "38.43", acc: "61%", meets: { "District 1": "13C / 8E<br>Avg: 33.0", "District 2": "13C / 8E<br>Avg: 36.0", "District 3": "13C / 8E<br>Avg: 40.0", "Finals": "12C / 8E<br>Avg: 44.7" } }, "2025-2026": { book: "Corinthians", totalQ: "48", avg: "35.36", acc: "56%", meets: { "District 1": "12C / 9E<br>Avg: 30.0", "District 2": "12C / 10E<br>Avg: 33.0", "District 3": "12C / 9E<br>Avg: 37.0", "Finals": "12C / 9E<br>Avg: 41.4" } } } },
+            { name: "Tal Jones", totalJumps: "444", correct: "248", errors: "196", accuracyDA: "56%", averageDB: "34.54", totalPoints: "4960", seasons: { "2021-2022": { book: "Romans", totalQ: "36", avg: "27.00", acc: "49%", meets: { "District 1": "12C / 6E<br>Avg: 26.0", "District 2": "12C / 6E<br>Avg: 28.0", "Finals": "12C / 7E<br>Avg: 27.0" } }, "2022-2023": { book: "Acts", totalQ: "49", avg: "31.68", acc: "52%", meets: { "District 1": "13C / 12E<br>Avg: 27.0", "District 2": "12C / 12E<br>Avg: 30.0", "District 3": "12C / 12E<br>Avg: 33.0", "Finals": "12C / 11E<br>Avg: 36.7" } }, "2023-2024": { book: "GEPC", totalQ: "62", avg: "47.03", acc: "65%", meets: { "District 1": "16C / 9E<br>Avg: 40.0", "District 2": "15C / 9E<br>Avg: 44.0", "District 3": "16C / 8E<br>Avg: 49.0", "Finals": "15C / 8E<br>Avg: 55.1" } }, "2024-2025": { book: "Luke", totalQ: "31", avg: "25.33", acc: "53%", meets: { "District 1": "8C / 7E<br>Avg: 21.0", "District 2": "8C / 7E<br>Avg: 24.0", "District 3": "8C / 7E<br>Avg: 27.0", "Finals": "7C / 7E<br>Avg: 29.3" } }, "2025-2026": { book: "Corinthians", totalQ: "63", avg: "48.10", acc: "59%", meets: { "District 1": "16C / 11E<br>Avg: 40.0", "District 2": "16C / 11E<br>Avg: 45.0", "District 3": "16C / 11E<br>Avg: 50.0", "Finals": "15C / 11E<br>Avg: 57.4" } }, "2026-2027": { book: "John", totalQ: "7", avg: "28.00", acc: "50%", meets: { "District 1": "7C / 7E<br>Avg: 28.0", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } },
+            { name: "William Treder", totalJumps: "472", correct: "359", errors: "113", accuracyDA: "76%", averageDB: "65.47", totalPoints: "7180", seasons: { "2017-2018": { book: "Corinthians", totalQ: "92", avg: "73.10", acc: "84%", meets: { "District 1": "23C / 4E<br>Avg: 65.0", "District 2": "23C / 4E<br>Avg: 70.0", "District 3": "23C / 4E<br>Avg: 76.0", "Finals": "23C / 5E<br>Avg: 81.4" } }, "2018-2019": { book: "John", totalQ: "92", avg: "61.11", acc: "74%", meets: { "District 1": "23C / 8E<br>Avg: 52.0", "District 2": "23C / 8E<br>Avg: 58.0", "District 3": "23C / 8E<br>Avg: 64.0", "Finals": "23C / 8E<br>Avg: 70.5" } }, "2019-2020": { book: "Hebrews", totalQ: "39", avg: "53.50", acc: "67%", meets: { "District 1": "20C / 2E<br>Avg: 52.0", "District 2": "19C / 3E<br>Avg: 55.0" } }, "2021-2022": { book: "Romans", totalQ: "59", avg: "67.00", acc: "73%", meets: { "District 1": "20C / 2E<br>Avg: 65.0", "District 2": "20C / 2E<br>Avg: 67.0", "Finals": "19C / 1E<br>Avg: 69.0" } }, "2022-2023": { book: "Acts", totalQ: "77", avg: "71.93", acc: "78%", meets: { "District 1": "20C / 6E<br>Avg: 62.0", "District 2": "19C / 6E<br>Avg: 68.0", "District 3": "19C / 5E<br>Avg: 74.0", "Finals": "19C / 5E<br>Avg: 83.7" } } } },
+            { name: "Yosias Negussie", totalJumps: "400", correct: "230", errors: "170", accuracyDA: "58%", averageDB: "33.60", totalPoints: "4600", seasons: { "2021-2022": { book: "Romans", totalQ: "47", avg: "30.50", acc: "53%", meets: { "District 1": "16C / 3E<br>Avg: 29.0", "District 2": "16C / 3E<br>Avg: 31.0", "Finals": "15C / 4E<br>Avg: 31.5" } }, "2022-2023": { book: "Acts", totalQ: "16", avg: "9.58", acc: "38%", meets: { "District 1": "4C / 6E<br>Avg: 8.0", "District 2": "4C / 7E<br>Avg: 9.0", "District 3": "4C / 6E<br>Avg: 10.0", "Finals": "4C / 7E<br>Avg: 11.3" } }, "2023-2024": { book: "GEPC", totalQ: "43", avg: "30.43", acc: "57%", meets: { "District 1": "11C / 8E<br>Avg: 25.0", "District 2": "11C / 8E<br>Avg: 28.0", "District 3": "11C / 8E<br>Avg: 32.0", "Finals": "10C / 9E<br>Avg: 36.7" } }, "2024-2025": { book: "Luke", totalQ: "61", avg: "49.93", acc: "69%", meets: { "District 1": "16C / 7E<br>Avg: 40.0", "District 2": "15C / 7E<br>Avg: 45.0", "District 3": "15C / 7E<br>Avg: 52.0", "Finals": "15C / 6E<br>Avg: 62.7" } }, "2025-2026": { book: "Corinthians", totalQ: "49", avg: "39.18", acc: "60%", meets: { "District 1": "13C / 8E<br>Avg: 32.0", "District 2": "12C / 8E<br>Avg: 36.0", "District 3": "12C / 8E<br>Avg: 41.0", "Finals": "12C / 8E<br>Avg: 47.7" } }, "2026-2027": { book: "John", totalQ: "14", avg: "41.67", acc: "56%", meets: { "District 1": "14C / 11E<br>Avg: 41.7", "District 2": "— / —<br>Avg: —", "District 3": "— / —<br>Avg: —", "Finals": "— / —<br>Avg: —" } } } }
+        ];
+
+        const QUIZZERS_DATA = RAW_QUIZZERS_DATA.map(q => ({
+            ...q,
+            yearsQuizzing: Object.keys(q.seasons || {}).length.toString()
+        }));
+
+        let trendChartInstance = null;
+
+        function initApp() {
+            renderKPIs();
+            renderDashboardTable();
+            populateSelects();
+            renderExplorerProfile();
+            renderComparison();
+            renderTrendChart();
+        }
+
+        function renderKPIs() {
+            document.getElementById('kpiTotalQuizzers').innerText = QUIZZERS_DATA.length;
+            let topScore = 0;
+            let totalMeets = 0;
+            QUIZZERS_DATA.forEach(q => {
+                if (parseFloat(q.averageDB) > topScore) topScore = parseFloat(q.averageDB);
+                Object.values(q.seasons).forEach(s => {
+                    totalMeets += Object.keys(s.meets).length;
+                });
+            });
+            document.getElementById('kpiTopScore').innerText = topScore.toFixed(2);
+            document.getElementById('kpiMeetsCount').innerText = totalMeets;
+        }
+
+        function renderDashboardTable() {
+            const tbody = document.getElementById('dashboardTableBody');
+            const search = document.getElementById('dashboardSearch').value.toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = QUIZZERS_DATA.filter(q => q.name.toLowerCase().includes(search));
+            filtered.sort((a, b) => parseFloat(b.averageDB) - parseFloat(a.averageDB));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-500">No quizzers found</td></tr>`;
+                return;
+            }
+
+            filtered.forEach((q, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 dark:hover:bg-slate-700/50 transition";
+                tr.innerHTML = `
+                    <td class="p-4 font-bold text-slate-500">#${idx + 1}</td>
+                    <td class="p-4 font-semibold">${q.name}</td>
+                    <td class="p-4">${q.yearsQuizzing} yrs</td>
+                    <td class="p-4">${q.totalJumps}</td>
+                    <td class="p-4"><span class="text-emerald-600 font-medium">${q.correct}C</span> / <span class="text-rose-600 font-medium">${q.errors}E</span></td>
+                    <td class="p-4 font-medium">${q.accuracyDA}</td>
+                    <td class="p-4 text-right">
+                        <button onclick="inspectQuizzer('${q.name}')" class="px-3 py-1 bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-medium rounded-lg text-xs hover:bg-primary-100 transition">Inspect</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function populateSelects() {
+            const expSelect = document.getElementById('explorerSelect');
+            const comp1 = document.getElementById('compareSelect1');
+            const comp2 = document.getElementById('compareSelect2');
+            const trendSel = document.getElementById('trendQuizzerSelect');
+
+            [expSelect, comp1, comp2, trendSel].forEach(sel => sel.innerHTML = '');
+
+            QUIZZERS_DATA.forEach(q => {
+                expSelect.add(new Option(q.name, q.name));
+                comp1.add(new Option(q.name, q.name));
+                comp2.add(new Option(q.name, q.name));
+                trendSel.add(new Option(q.name, q.name));
+            });
+
+            if (QUIZZERS_DATA.length > 1) {
+                comp2.value = QUIZZERS_DATA[1].name;
+            }
+        }
+
+        function inspectQuizzer(name) {
+            switchTab('explorer');
+            document.getElementById('explorerSelect').value = name;
+            loadExplorerProfile();
+        }
+
+        function loadExplorerProfile() {
+            const name = document.getElementById('explorerSelect').value;
+            const q = QUIZZERS_DATA.find(item => item.name === name);
+            const container = document.getElementById('explorerProfileContent');
+            if (!q) return;
+
+            let html = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 font-semibold uppercase">Total Jumps</span>
+                        <div class="text-xl font-bold mt-1">${q.totalJumps}</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 font-semibold uppercase">Accuracy</span>
+                        <div class="text-xl font-bold mt-1">${q.accuracyDA}</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 font-semibold uppercase">Overall Average</span>
+                        <div class="text-xl font-bold mt-1">${q.averageDB}</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                        <span class="text-xs text-slate-500 font-semibold uppercase">Total Points</span>
+                        <div class="text-xl font-bold mt-1">${q.totalPoints}</div>
+                    </div>
+                </div>
+                <div class="space-y-4 pt-2">
+                    <h3 class="font-bold text-base">Season & Meet Sheet Values Breakdown</h3>
+            `;
+
+            Object.entries(q.seasons).forEach(([year, sData]) => {
+                html += `
+                    <div class="border border-slate-200 dark:border-slate-700 rounded-xl p-4 bg-slate-50/50 dark:bg-slate-900/50">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold text-sm text-primary-600 dark:text-primary-400">${sData.book} (${year})</h4>
+                            <span class="text-xs font-semibold px-2.5 py-1 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">Season Avg: ${sData.avg}</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                `;
+                Object.entries(sData.meets).forEach(([meetName, meetVal]) => {
+                    html += `
+                        <div class="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-center">
+                            <div class="text-xs font-semibold text-slate-400 uppercase mb-1">${meetName}</div>
+                            <div class="text-xs font-medium">${meetVal}</div>
+                        </div>
+                    `;
+                });
+                html += `</div></div>`;
+            });
+
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function renderComparison() {
+            const name1 = document.getElementById('compareSelect1').value;
+            const name2 = document.getElementById('compareSelect2').value;
+            const q1 = QUIZZERS_DATA.find(i => i.name === name1);
+            const q2 = QUIZZERS_DATA.find(i => i.name === name2);
+            const container = document.getElementById('comparisonResult');
+
+            if (!q1 || !q2) return;
+
+            container.innerHTML = `
+                <div class="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 space-y-4">
+                    <h3 class="font-bold text-base text-primary-600">${q1.name}</h3>
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div><span class="text-slate-500 text-xs block">Years</span><strong>${q1.yearsQuizzing}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Total Jumps</span><strong>${q1.totalJumps}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Correct / Errors</span><strong>${q1.correct}C / ${q1.errors}E</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Accuracy</span><strong>${q1.accuracyDA}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Average</span><strong>${q1.averageDB}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Points</span><strong>${q1.totalPoints}</strong></div>
+                    </div>
+                </div>
+                <div class="p-5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 space-y-4">
+                    <h3 class="font-bold text-base text-emerald-600">${q2.name}</h3>
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div><span class="text-slate-500 text-xs block">Years</span><strong>${q2.yearsQuizzing}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Total Jumps</span><strong>${q2.totalJumps}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Correct / Errors</span><strong>${q2.correct}C / ${q2.errors}E</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Accuracy</span><strong>${q2.accuracyDA}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Average</span><strong>${q2.averageDB}</strong></div>
+                        <div><span class="text-slate-500 text-xs block">Points</span><strong>${q2.totalPoints}</strong></div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTrendChart() {
+            const name = document.getElementById('trendQuizzerSelect').value;
+            const q = QUIZZERS_DATA.find(i => i.name === name);
+            if (!q) return;
+
+            let labels = [];
+            let dataPoints = [];
+
+            Object.entries(q.seasons).forEach(([year, sData]) => {
+                Object.entries(sData.meets).forEach(([mName, mVal]) => {
+                    labels.push(`${sData.book} (${year}) - ${mName}`);
+                    // Extract sheet Avg value from HTML string
+                    const match = mVal.match(/Avg:\s*([0-9.]+)/);
+                    let avgVal = match ? parseFloat(match[1]) : 0;
+                    dataPoints.push(isNaN(avgVal) ? 0 : avgVal);
+                });
+            });
+
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            if (trendChartInstance) trendChartInstance.destroy();
+
+            trendChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `${q.name} Meet Sheet Averages`,
+                        data: dataPoints,
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+
+        function switchTab(tabId) {
+            ['dashboard', 'explorer', 'comparator', 'trends'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                document.getElementById(`tabBtn-${t}`).className = "px-4 py-2 rounded-lg font-medium text-sm transition text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800";
+            });
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tabBtn-${tabId}`).className = "px-4 py-2 rounded-lg font-medium text-sm transition bg-primary-600 text-white shadow";
+            if (tabId === 'trends') renderTrendChart();
+        }
+
+        function toggleDarkMode() {
+            const html = document.documentElement;
+            html.classList.toggle('dark');
+            document.getElementById('themeIcon').innerText = html.classList.contains('dark') ? '☀️' : '🌙';
+        }
+
+        window.onload = initApp;
+    </script>
+</body>
+</html>
