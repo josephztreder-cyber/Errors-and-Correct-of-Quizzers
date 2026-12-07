@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quizzer Analytics Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --ios-blue: #007AFF;
+            --ios-green: #34C759;
+            --ios-orange: #FF9500;
+            --ios-red: #FF3B30;
+            --ios-purple: #AF52DE;
+            --ios-teal: #5AC8FA;
+            --ios-indigo: #5856D6;
+            --bg-primary: #F2F2F7;
+            --bg-card: #FFFFFF;
+            --text-primary: #1C1C1E;
+            --text-secondary: #8E8E93;
+            --border-color: #E5E5EA;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            padding: 20px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .app-container {
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        @media (min-width: 768px) {
+            header {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+            }
+        }
+
+        .header-title h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .header-title p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .segmented-control {
+            display: inline-flex;
+            background: #E3E3E8;
+            padding: 3px;
+            border-radius: 10px;
+            user-select: none;
+        }
+
+        .segment-btn {
+            border: none;
+            background: transparent;
+            padding: 7px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .segment-btn.active {
+            background: var(--bg-card);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+        }
+
+        .ios-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+            margin-bottom: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sort-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .pill-btn {
+            border: 1px solid var(--border-color);
+            background: #F9F9FB;
+            color: var(--text-primary);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .pill-btn:hover { background: #EFEFF4; }
+        .pill-btn.active { background: var(--ios-blue); color: white; border-color: var(--ios-blue); }
+
+        .ios-search {
+            padding: 8px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: #F2F2F7;
+            font-size: 14px;
+            width: 220px;
+            outline: none;
+        }
+        .ios-search:focus { background: #FFFFFF; border-color: var(--ios-blue); }
+
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        th:hover { color: var(--ios-blue); }
+        td { padding: 12px; border-bottom: 1px solid var(--border-color); font-size: 15px; vertical-align: middle; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background-color: #F9F9FB; }
+
+        .rank-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px; height: 26px;
+            border-radius: 8px;
+            font-size: 13px; font-weight: 700;
+            background: #F2F2F7; color: var(--text-secondary);
+        }
+        .rank-1 { background: #FFD60A; color: #5C4800; }
+        .rank-2 { background: #E5E5EA; color: #3A3A3C; }
+        .rank-3 { background: #F4C29F; color: #5E2E0C; }
+
+        .quizzer-cell {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .avatar-circle {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #FFFFFF;
+            font-size: 13px; font-weight: 700;
+            flex-shrink: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+        }
+
+        .metric-pill {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .pill-avg { background: rgba(0, 122, 255, 0.12); color: var(--ios-blue); }
+        .pill-acc { background: rgba(52, 199, 89, 0.12); color: #248A3D; }
+        .pill-right { background: rgba(90, 200, 250, 0.16); color: #0071A4; }
+        .pill-wrong { background: rgba(255, 59, 48, 0.12); color: var(--ios-red); }
+
+        .hidden { display: none !important; }
+
+        /* Quizzers Tab Layout (Split view) */
+        .quizzers-layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+        @media (min-width: 992px) {
+            .quizzers-layout {
+                grid-template-columns: 320px 1fr;
+            }
+        }
+
+        .quizzer-sidebar {
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+            display: flex;
+            flex-direction: column;
+            height: 620px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+
+        .sidebar-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+            padding-bottom: 58px;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            margin-bottom: 4px;
+        }
+        .sidebar-item:hover { background: #F2F2F7; }
+        .sidebar-item.active { background: rgba(0, 122, 255, 0.1); color: var(--ios-blue); font-weight: 600; }
+
+        .sidebar-search-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 10px 12px;
+            border-top: 1px solid var(--border-color);
+            background: rgba(250, 250, 252, 0.94);
+            backdrop-filter: blur(8px);
+            transform: translateY(0);
+            transition: transform 0.22s ease, opacity 0.22s ease;
+        }
+
+        .sidebar-search-container.hidden-bar {
+            transform: translateY(100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .sidebar-search {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: #FFFFFF;
+            font-size: 13px;
+            outline: none;
+        }
+        .sidebar-search:focus { border-color: var(--ios-blue); }
+
+        .quizzer-main-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+        }
+
+        .kpi-box {
+            background: #F9F9FB;
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+        .kpi-box .label { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; font-weight: 600; }
+        .kpi-box .val { font-size: 22px; font-weight: 700; margin-top: 4px; color: var(--text-primary); }
+
+        .chart-box {
+            height: 290px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="header-title">
+                <h1>Quizzer Analytics Dashboard</h1>
+                <p>Synced with <strong>Quizzers sorted Live</strong> & <strong>Live</strong> Meet Averages (2017–2027)</p>
+            </div>
+            <div class="segmented-control">
+                <button class="segment-btn active" id="tabLeaderboard" onclick="switchTab('leaderboard')">Rankings & Leaderboard</button>
+                <button class="segment-btn" id="tabMeets" onclick="switchTab('meets')">Quizzers</button>
+            </div>
+        </header>
+
+        <!-- TAB 1: LEADERBOARD -->
+        <section id="viewLeaderboard" class="ios-card">
+            <div class="card-header">
+                <div class="sort-pills">
+                    <button class="pill-btn active" data-sort="average" onclick="setSort('average')">Average Score ↓</button>
+                    <button class="pill-btn" data-sort="accuracy" onclick="setSort('accuracy')">Accuracy % ↓</button>
+                    <button class="pill-btn" data-sort="correct" onclick="setSort('correct')">Questions Right ↓</button>
+                    <button class="pill-btn" data-sort="errors_asc" onclick="setSort('errors_asc')">Fewest Wrong ↑</button>
+                    <button class="pill-btn" data-sort="jumps" onclick="setSort('jumps')">Total Jumps ↓</button>
+                </div>
+                <input type="text" id="searchInput" class="ios-search" placeholder="Filter quizzer..." oninput="renderLeaderboard()">
+            </div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">Rank</th>
+                            <th>Quizzer</th>
+                            <th onclick="setSort('average')">Average</th>
+                            <th onclick="setSort('accuracy')">Accuracy</th>
+                            <th onclick="setSort('correct')">Questions Right</th>
+                            <th onclick="setSort('errors_asc')">Questions Wrong</th>
+                            <th onclick="setSort('jumps')">Total Jumps</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardBody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 2: QUIZZERS -->
+        <section id="viewMeets" class="ios-card hidden">
+            <div class="quizzers-layout">
+                <!-- Sidebar List with Bottom Search -->
+                <div class="quizzer-sidebar">
+                    <div style="padding: 14px 16px; font-weight: 600; font-size: 15px; border-bottom: 1px solid var(--border-color); background: #FAFAFC;">
+                        All Quizzers (36)
+                    </div>
+                    <div class="sidebar-list" id="sidebarList"></div>
+                    <div class="sidebar-search-container" id="sidebarSearchContainer">
+                        <input type="text" id="sidebarSearch" class="sidebar-search" placeholder="Search quizzer..." oninput="renderSidebarList()">
+                    </div>
+                </div>
+
+                <!-- Main Panel -->
+                <div class="quizzer-main-panel">
+                    <div class="ios-card" style="margin-bottom: 0;">
+                        <div class="card-header" style="margin-bottom: 14px;">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <div id="panelAvatar" class="avatar-circle" style="width: 36px; height: 36px; font-size: 16px; background: #007AFF;">N</div>
+                                <div>
+                                    <h2 id="panelQuizzerName" style="font-size: 20px; font-weight: 700;">Noah Han</h2>
+                                    <p style="font-size: 12px; color: var(--text-secondary);">Individual Meet Trend (-20 to 90 Score Scale) & Season Averages</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="kpi-grid" id="panelKpiGrid" style="margin-bottom: 16px;"></div>
+
+                        <div class="chart-box">
+                            <canvas id="quizzerLineChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="ios-card" style="margin-bottom: 0;">
+                        <div class="card-header" style="margin-bottom: 10px; font-size: 16px; font-weight: 600;">Meet-by-Meet History (Live Sheet Averages)</div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Season / Book</th>
+                                        <th>Meet 1 Avg</th>
+                                        <th>Meet 2 Avg</th>
+                                        <th>Meet 3 Avg</th>
+                                        <th>Meet 4 Avg</th>
+                                        <th>Season Avg</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="panelTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Full Dataset of all 36 Quizzers from "Quizzers sorted Live"
+        const sortedQuizzers = [
+            { name: "Noah Han", correct: 196, errors: 42, jumps: 238, accuracy: 82, average: 70.24 },
+            { name: "William Treder", correct: 359, errors: 113, jumps: 472, accuracy: 76, average: 65.47 },
+            { name: "Jessica Almond", correct: 292, errors: 88, jumps: 380, accuracy: 77, average: 64.48 },
+            { name: "Kendra VanGaelen", correct: 336, errors: 102, jumps: 438, accuracy: 77, average: 58.68 },
+            { name: "Clara Treder", correct: 341, errors: 67, jumps: 408, accuracy: 84, average: 57.28 },
+            { name: "Joseph Treder", correct: 353, errors: 173, jumps: 526, accuracy: 67, average: 54.03 },
+            { name: "Julianne Dyck", correct: 295, errors: 122, jumps: 417, accuracy: 71, average: 52.28 },
+            { name: "Braeden Peachment", correct: 284, errors: 91, jumps: 375, accuracy: 76, average: 51.11 },
+            { name: "Caleb Velkamp", correct: 280, errors: 137, jumps: 417, accuracy: 67, average: 49.61 },
+            { name: "Noelle Han", correct: 135, errors: 47, jumps: 182, accuracy: 74, average: 48.88 },
+            { name: "Sara Koppert", correct: 298, errors: 96, jumps: 394, accuracy: 76, average: 46.70 },
+            { name: "Sam Ward", correct: 197, errors: 101, jumps: 298, accuracy: 66, average: 46.66 },
+            { name: "Ethan Almond", correct: 238, errors: 63, jumps: 301, accuracy: 79, average: 46.20 },
+            { name: "Renee Sproule", correct: 234, errors: 91, jumps: 325, accuracy: 72, average: 44.69 },
+            { name: "Sheldon Dion", correct: 277, errors: 116, jumps: 393, accuracy: 70, average: 43.03 },
+            { name: "Demi Ajibade", correct: 119, errors: 31, jumps: 150, accuracy: 79, average: 42.68 },
+            { name: "Brenna Sproule", correct: 123, errors: 60, jumps: 183, accuracy: 67, average: 42.10 },
+            { name: "Jonathan Treder", correct: 197, errors: 88, jumps: 285, accuracy: 69, average: 41.57 },
+            { name: "Amaryn Vanspronsen", correct: 218, errors: 56, jumps: 274, accuracy: 80, average: 41.11 },
+            { name: "Elyse Koppert", correct: 156, errors: 114, jumps: 270, accuracy: 58, average: 40.49 },
+            { name: "Kian O'Farrel", correct: 308, errors: 224, jumps: 532, accuracy: 58, average: 39.71 },
+            { name: "Seth Litschke", correct: 201, errors: 137, jumps: 338, accuracy: 59, average: 39.51 },
+            { name: "Heidi Hindle", correct: 191, errors: 97, jumps: 288, accuracy: 66, average: 37.93 },
+            { name: "Luciana Butlin", correct: 233, errors: 139, jumps: 372, accuracy: 63, average: 37.08 },
+            { name: "Renee Koppert", correct: 172, errors: 103, jumps: 275, accuracy: 63, average: 35.39 },
+            { name: "Emily Koppert", correct: 163, errors: 107, jumps: 270, accuracy: 60, average: 35.15 },
+            { name: "Tal Jones", correct: 248, errors: 196, jumps: 444, accuracy: 56, average: 34.54 },
+            { name: "Nicholas Butlin", correct: 270, errors: 204, jumps: 474, accuracy: 57, average: 34.00 },
+            { name: "Yosias Negussie", correct: 230, errors: 170, jumps: 400, accuracy: 58, average: 33.60 },
+            { name: "Gabi Gritti", correct: 149, errors: 95, jumps: 244, accuracy: 61, average: 33.03 },
+            { name: "Lauren Dyck", correct: 175, errors: 85, jumps: 260, accuracy: 67, average: 31.77 },
+            { name: "Jordan Peterson", correct: 194, errors: 182, jumps: 376, accuracy: 52, average: 29.20 },
+            { name: "James Duguid", correct: 153, errors: 71, jumps: 224, accuracy: 68, average: 27.93 },
+            { name: "Claire Peterson", correct: 190, errors: 138, jumps: 328, accuracy: 58, average: 27.24 },
+            { name: "Sarah Goldstein", correct: 130, errors: 157, jumps: 287, accuracy: 45, average: 19.77 },
+            { name: "Gabriel Silva", correct: 101, errors: 92, jumps: 193, accuracy: 52, average: 16.58 }
+        ];
+
+        // Exact Meet-by-Meet & Season Averages for all 36 Quizzers verified directly from the "Live" sheet
+        const meetDetails = {
+            "Joseph Treder": [
+                { season: "2021-2022 (Romans)", meets: [21.43, 41.25, 48.57, null], seasonAvg: 37.08 },
+                { season: "2022-2023 (Acts)", meets: [48.30, 45.70, 46.70, 45.00], seasonAvg: 46.42 },
+                { season: "2023-2024 (GEPC)", meets: [30.00, 40.00, 45.00, 58.30], seasonAvg: 43.33 },
+                { season: "2024-2025 (Luke)", meets: [60.00, 63.30, 40.00, 60.00], seasonAvg: 55.83 },
+                { season: "2025-2026 (Corinthians)", meets: [53.80, 44.00, 61.40, 60.00], seasonAvg: 54.80 },
+                { season: "2026-2027 (John 1)", meets: [86.70, null, null, null], seasonAvg: 86.70 }
+            ],
+            "Sara Koppert": [
+                { season: "2021-2022 (Romans)", meets: [52.86, 62.00, 60.00, null], seasonAvg: 58.29 },
+                { season: "2022-2023 (Acts)", meets: [58.30, 66.00, 56.70, 48.00], seasonAvg: 57.25 },
+                { season: "2023-2024 (GEPC)", meets: [65.70, 55.00, 54.00, 35.70], seasonAvg: 52.60 },
+                { season: "2024-2025 (Luke)", meets: [37.10, 33.30, null, 40.00], seasonAvg: 36.80 },
+                { season: "2025-2026 (Corinthians)", meets: [45.00, 50.00, 85.70, 67.10], seasonAvg: 61.95 },
+                { season: "2026-2027 (John 1)", meets: [13.33, null, null, null], seasonAvg: 13.33 }
+            ],
+            "Seth Litschke": [
+                { season: "2022-2023 (Acts)", meets: [null, null, 13.30, 38.60], seasonAvg: 25.95 },
+                { season: "2023-2024 (GEPC)", meets: [30.00, 12.90, 30.00, 27.50], seasonAvg: 25.10 },
+                { season: "2024-2025 (Luke)", meets: [30.00, 21.70, 48.00, 55.00], seasonAvg: 38.67 },
+                { season: "2025-2026 (Corinthians)", meets: [50.00, 43.30, 62.00, 43.90], seasonAvg: 49.80 },
+                { season: "2026-2027 (John 1)", meets: [58.00, null, null, null], seasonAvg: 58.00 }
+            ],
+            "Jessica Almond": [
+                { season: "2021-2022 (Romans)", meets: [75.70, 33.33, 80.00, null], seasonAvg: 63.01 },
+                { season: "2022-2023 (Acts)", meets: [58.60, 82.90, 67.80, 67.10], seasonAvg: 69.10 },
+                { season: "2023-2024 (GEPC)", meets: [null, 63.80, 62.00, 73.30], seasonAvg: 66.37 },
+                { season: "2024-2025 (Luke)", meets: [55.00, 54.00, 56.70, 72.00], seasonAvg: 59.42 }
+            ],
+            "Ethan Almond": [
+                { season: "2022-2023 (Acts)", meets: [61.70, 31.70, 58.60, 35.00], seasonAvg: 46.75 },
+                { season: "2023-2024 (GEPC)", meets: [47.10, 36.00, 50.00, 46.00], seasonAvg: 44.77 },
+                { season: "2024-2025 (Luke)", meets: [76.70, 66.70, 56.00, 54.30], seasonAvg: 63.42 },
+                { season: "2025-2026 (Corinthians)", meets: [28.60, 26.70, 31.30, 23.30], seasonAvg: 27.48 },
+                { season: "2026-2027 (John 1)", meets: [48.57, null, null, null], seasonAvg: 48.57 }
+            ],
+            "William Treder": [
+                { season: "2017-2018 (Corinthians)", meets: [76.67, 70.00, 71.43, 74.29], seasonAvg: 73.10 },
+                { season: "2018-2019 (John)", meets: [56.67, 62.86, 57.14, 67.78], seasonAvg: 61.11 },
+                { season: "2019-2020 (Hebrews)", meets: [66.67, 41.30, null, null], seasonAvg: 53.98 },
+                { season: "2021-2022 (Romans)", meets: [80.00, 75.00, 46.67, null], seasonAvg: 67.22 },
+                { season: "2022-2023 (Acts)", meets: [70.00, 71.70, 64.00, 82.00], seasonAvg: 71.92 }
+            ],
+            "Clara Treder": [
+                { season: "2018-2019 (John)", meets: [58.75, 53.33, 45.71, 50.00], seasonAvg: 51.95 },
+                { season: "2019-2020 (Hebrews)", meets: [82.00, 88.30, null, null], seasonAvg: 85.15 },
+                { season: "2021-2022 (Romans)", meets: [34.00, 48.33, 35.00, null], seasonAvg: 39.11 },
+                { season: "2022-2023 (Acts)", meets: [50.00, 75.00, 68.00, 76.00], seasonAvg: 67.25 },
+                { season: "2023-2024 (GEPC)", meets: [48.30, 50.00, 38.30, 51.70], seasonAvg: 47.08 },
+                { season: "2024-2025 (Luke)", meets: [67.10, 50.00, 58.30, 37.10], seasonAvg: 53.12 }
+            ],
+            "Gabriel Silva": [
+                { season: "2021-2022 (Romans)", meets: [-1.67, 12.50, 7.50, null], seasonAvg: 6.11 },
+                { season: "2022-2023 (Acts)", meets: [1.40, 0.00, 6.60, 20.00], seasonAvg: 7.00 },
+                { season: "2023-2024 (GEPC)", meets: [0.00, 2.90, 11.40, 7.50], seasonAvg: 5.45 },
+                { season: "2024-2025 (Luke)", meets: [20.00, 6.70, 10.00, -10.00], seasonAvg: 6.67 },
+                { season: "2025-2026 (Corinthians)", meets: [10.00, 28.30, 60.00, 38.60], seasonAvg: 34.23 },
+                { season: "2026-2027 (John 1)", meets: [40.00, null, null, null], seasonAvg: 40.00 }
+            ],
+            "Demi Ajibade": [
+                { season: "2024-2025 (Luke)", meets: [null, 32.90, 31.00, 41.70], seasonAvg: 35.20 },
+                { season: "2025-2026 (Corinthians)", meets: [42.00, 36.00, 56.30, 57.10], seasonAvg: 47.85 },
+                { season: "2026-2027 (John 1)", meets: [45.00, null, null, null], seasonAvg: 45.00 }
+            ],
+            "Tal Jones": [
+                { season: "2021-2022 (Romans)", meets: [20.00, 37.14, 24.29, null], seasonAvg: 27.14 },
+                { season: "2022-2023 (Acts)", meets: [35.00, 20.00, 26.00, 45.70], seasonAvg: 31.68 },
+                { season: "2023-2024 (GEPC)", meets: [56.00, 57.10, 25.00, 50.00], seasonAvg: 47.02 },
+                { season: "2024-2025 (Luke)", meets: [15.00, 30.00, 28.30, 28.00], seasonAvg: 25.32 },
+                { season: "2025-2026 (Corinthians)", meets: [56.70, 35.70, 60.00, 40.00], seasonAvg: 48.10 },
+                { season: "2026-2027 (John 1)", meets: [28.00, null, null, null], seasonAvg: 28.00 }
+            ],
+            "Nicholas Butlin": [
+                { season: "2021-2022 (Romans)", meets: [33.75, 30.00, 25.00, null], seasonAvg: 29.58 },
+                { season: "2022-2023 (Acts)", meets: [41.40, 20.00, 32.50, 41.30], seasonAvg: 33.80 },
+                { season: "2023-2024 (GEPC)", meets: [47.10, 11.70, 50.00, 56.00], seasonAvg: 41.20 },
+                { season: "2024-2025 (Luke)", meets: [73.30, 53.30, 31.40, 60.00], seasonAvg: 54.50 },
+                { season: "2025-2026 (Corinthians)", meets: [14.00, 62.90, 20.00, 18.80], seasonAvg: 28.93 },
+                { season: "2026-2027 (John 1)", meets: [16.00, null, null, null], seasonAvg: 16.00 }
+            ],
+            "Luciana Butlin": [
+                { season: "2021-2022 (Romans)", meets: [36.25, 33.33, 25.00, null], seasonAvg: 31.53 },
+                { season: "2022-2023 (Acts)", meets: [46.00, 45.00, 27.10, 52.00], seasonAvg: 42.52 },
+                { season: "2023-2024 (GEPC)", meets: [22.90, 23.30, 8.00, 24.00], seasonAvg: 19.55 },
+                { season: "2024-2025 (Luke)", meets: [68.30, 53.30, 38.00, 42.90], seasonAvg: 50.62 },
+                { season: "2025-2026 (Corinthians)", meets: [5.70, 54.30, 51.70, 41.30], seasonAvg: 38.25 },
+                { season: "2026-2027 (John 1)", meets: [40.00, null, null, null], seasonAvg: 40.00 }
+            ],
+            "Kian O'Farrel": [
+                { season: "2019-2020 (Hebrews)", meets: [46.00, 35.00, null, null], seasonAvg: 40.50 },
+                { season: "2021-2022 (Romans)", meets: [30.00, 0.00, 7.10, null], seasonAvg: 12.37 },
+                { season: "2022-2023 (Acts)", meets: [51.70, 18.30, 54.30, 40.00], seasonAvg: 41.08 },
+                { season: "2023-2024 (GEPC)", meets: [46.70, 46.70, 50.00, 56.00], seasonAvg: 49.85 },
+                { season: "2024-2025 (Luke)", meets: [68.30, 46.30, 60.00, 26.70], seasonAvg: 50.33 },
+                { season: "2025-2026 (Corinthians)", meets: [44.30, 43.30, 32.20, 56.70], seasonAvg: 44.12 }
+            ],
+            "Noah Han": [
+                { season: "2023-2024 (GEPC)", meets: [80.00, 86.70, 90.00, 55.70], seasonAvg: 78.10 },
+                { season: "2024-2025 (Luke)", meets: [46.70, 46.70, 61.70, 62.00], seasonAvg: 54.27 },
+                { season: "2025-2026 (Corinthians)", meets: [75.00, 81.70, null, null], seasonAvg: 78.35 }
+            ],
+            "Yosias Negussie": [
+                { season: "2021-2022 (Romans)", meets: [32.50, 45.00, 15.00, null], seasonAvg: 30.83 },
+                { season: "2022-2023 (Acts)", meets: [21.70, 8.30, 5.00, 3.30], seasonAvg: 9.57 },
+                { season: "2023-2024 (GEPC)", meets: [21.70, 33.30, 26.70, 40.00], seasonAvg: 30.43 },
+                { season: "2024-2025 (Luke)", meets: [42.00, 50.00, 65.70, 42.00], seasonAvg: 49.92 },
+                { season: "2025-2026 (Corinthians)", meets: [60.00, 40.00, 13.80, 42.90], seasonAvg: 39.17 },
+                { season: "2026-2027 (John 1)", meets: [41.67, null, null, null], seasonAvg: 41.67 }
+            ],
+            "Gabi Gritti": [
+                { season: "2023-2024 (GEPC)", meets: [16.70, 64.00, 36.00, 24.30], seasonAvg: 35.25 },
+                { season: "2024-2025 (Luke)", meets: [40.00, 22.90, 34.00, 33.33], seasonAvg: 32.56 },
+                { season: "2025-2026 (Corinthians)", meets: [44.30, 28.30, 48.60, 21.70], seasonAvg: 35.73 },
+                { season: "2026-2027 (John 1)", meets: [28.60, null, null, null], seasonAvg: 28.60 }
+            ],
+            "Jordan Peterson": [
+                { season: "2022-2023 (Acts)", meets: [48.60, 57.50, 44.00, 28.30], seasonAvg: 44.60 },
+                { season: "2023-2024 (GEPC)", meets: [30.00, 35.70, 31.40, 55.00], seasonAvg: 38.02 },
+                { season: "2024-2025 (Luke)", meets: [26.70, 15.70, 33.80, 22.50], seasonAvg: 24.68 },
+                { season: "2025-2026 (Corinthians)", meets: [16.70, 16.70, -1.70, 6.30], seasonAvg: 9.50 }
+            ],
+            "Claire Peterson": [
+                { season: "2022-2023 (Acts)", meets: [45.70, 46.70, 27.10, 55.00], seasonAvg: 43.62 },
+                { season: "2023-2024 (GEPC)", meets: [60.00, 64.00, 31.70, 28.60], seasonAvg: 46.08 },
+                { season: "2024-2025 (Luke)", meets: [31.70, 21.40, 18.80, 10.00], seasonAvg: 20.48 },
+                { season: "2025-2026 (Corinthians)", meets: [11.30, 31.40, 41.40, 20.00], seasonAvg: 26.02 },
+                { season: "2026-2027 (John 1)", meets: [0.00, null, null, null], seasonAvg: 0.00 }
+            ],
+            "Sarah Goldstein": [
+                { season: "2022-2023 (Acts)", meets: [null, null, 17.10, 20.00], seasonAvg: 18.55 },
+                { season: "2023-2024 (GEPC)", meets: [25.70, 20.00, 34.00, 48.00], seasonAvg: 31.93 },
+                { season: "2024-2025 (Luke)", meets: [43.33, 20.00, 38.60, 30.00], seasonAvg: 32.98 },
+                { season: "2025-2026 (Corinthians)", meets: [1.40, 15.00, 12.90, 15.00], seasonAvg: 11.07 },
+                { season: "2026-2027 (John 1)", meets: [4.30, null, null, null], seasonAvg: 4.30 }
+            ],
+            "Noelle Han": [
+                { season: "2024-2025 (Luke)", meets: [76.30, 58.30, 38.60, 74.30], seasonAvg: 61.88 },
+                { season: "2025-2026 (Corinthians)", meets: [27.10, 45.00, 31.40, 40.00], seasonAvg: 35.88 }
+            ],
+            "Jonathan Treder": [
+                { season: "2023-2024 (GEPC)", meets: [51.70, 88.00, 58.60, 38.80], seasonAvg: 59.27 },
+                { season: "2024-2025 (Luke)", meets: [60.00, 45.00, 27.50, 33.30], seasonAvg: 41.45 },
+                { season: "2025-2026 (Corinthians)", meets: [30.00, 34.00, 30.00, 61.40], seasonAvg: 38.85 },
+                { season: "2026-2027 (John 1)", meets: [26.70, null, null, null], seasonAvg: 26.70 }
+            ],
+            "Sheldon Dion": [
+                { season: "2021-2022 (Romans)", meets: [57.50, 34.30, 16.70, null], seasonAvg: 36.17 },
+                { season: "2022-2023 (Acts)", meets: [74.00, 83.30, 37.50, 43.80], seasonAvg: 59.65 },
+                { season: "2023-2024 (GEPC)", meets: [50.00, 35.70, 41.40, 55.00], seasonAvg: 45.52 },
+                { season: "2024-2025 (Luke)", meets: [53.33, 45.70, 18.00, 36.70], seasonAvg: 38.43 },
+                { season: "2025-2026 (Corinthians)", meets: [41.70, 21.40, 45.00, 33.33], seasonAvg: 35.36 }
+            ],
+            "James Duguid": [
+                { season: "2022-2023 (Acts)", meets: [34.00, 68.30, 20.00, 11.30], seasonAvg: 33.40 },
+                { season: "2023-2024 (GEPC)", meets: [8.00, 14.30, 5.70, 10.00], seasonAvg: 9.50 },
+                { season: "2024-2025 (Luke)", meets: [11.70, 45.70, 36.00, 43.33], seasonAvg: 34.18 },
+                { season: "2025-2026 (Corinthians)", meets: [21.70, 28.60, 45.00, 43.30], seasonAvg: 34.65 }
+            ],
+            "Braeden Peachment": [
+                { season: "2022-2023 (Acts)", meets: [25.00, 41.70, 28.60, 35.70], seasonAvg: 32.75 },
+                { season: "2023-2024 (GEPC)", meets: [62.00, 60.00, 57.10, 60.00], seasonAvg: 59.77 },
+                { season: "2024-2025 (Luke)", meets: [50.00, 41.40, 32.50, 52.50], seasonAvg: 44.10 },
+                { season: "2025-2026 (Corinthians)", meets: [40.00, 51.40, 45.60, 58.60], seasonAvg: 48.90 },
+                { season: "2026-2027 (John 1)", meets: [70.00, null, null, null], seasonAvg: 70.00 }
+            ],
+            "Heidi Hindle": [
+                { season: "2021-2022 (Romans)", meets: [32.50, 28.60, 20.00, null], seasonAvg: 27.03 },
+                { season: "2022-2023 (Acts)", meets: [44.00, 44.30, 60.00, 52.50], seasonAvg: 50.20 },
+                { season: "2023-2024 (GEPC)", meets: [44.00, 41.30, 40.00, 28.30], seasonAvg: 38.40 },
+                { season: "2024-2025 (Luke)", meets: [45.00, 32.00, 23.33, 44.00], seasonAvg: 36.08 }
+            ],
+            "Kendra VanGaelen": [
+                { season: "2017-2018 (Corinthians)", meets: [30.00, 34.29, 48.33, 57.14], seasonAvg: 42.44 },
+                { season: "2018-2019 (John)", meets: [56.67, 51.67, 15.71, 71.67], seasonAvg: 48.93 },
+                { season: "2019-2020 (Hebrews)", meets: [61.67, 60.00, null, null], seasonAvg: 60.84 },
+                { season: "2021-2022 (Romans)", meets: [86.33, 74.33, 48.00, null], seasonAvg: 69.55 },
+                { season: "2022-2023 (Acts)", meets: [78.60, 82.90, 51.30, 73.80], seasonAvg: 71.65 }
+            ],
+            "Emily Koppert": [
+                { season: "2023-2024 (GEPC)", meets: [58.30, 55.00, 42.90, 44.30], seasonAvg: 50.12 },
+                { season: "2024-2025 (Luke)", meets: [22.00, 37.10, null, 14.00], seasonAvg: 24.37 },
+                { season: "2025-2026 (Corinthians)", meets: [25.70, 48.00, 51.70, 45.70], seasonAvg: 42.77 },
+                { season: "2026-2027 (John 1)", meets: [23.33, null, null, null], seasonAvg: 23.33 }
+            ],
+            "Elyse Koppert": [
+                { season: "2023-2024 (GEPC)", meets: [26.00, 72.00, 30.00, 44.00], seasonAvg: 43.00 },
+                { season: "2024-2025 (Luke)", meets: [73.33, 42.00, null, 2.00], seasonAvg: 39.11 },
+                { season: "2025-2026 (Corinthians)", meets: [28.00, 21.40, 45.70, 64.30], seasonAvg: 39.85 },
+                { season: "2026-2027 (John 1)", meets: [40.00, null, null, null], seasonAvg: 40.00 }
+            ],
+            "Renee Koppert": [
+                { season: "2017-2018 (Corinthians)", meets: [10.00, 16.67, 11.43, 3.33], seasonAvg: 10.36 },
+                { season: "2021-2022 (Romans)", meets: [47.00, 45.00, 41.70, null], seasonAvg: 44.57 },
+                { season: "2022-2023 (Acts)", meets: [54.00, 63.30, 63.30, 18.60], seasonAvg: 49.80 },
+                { season: "2023-2024 (GEPC)", meets: [64.00, 30.00, 22.00, 31.40], seasonAvg: 36.85 }
+            ],
+            "Julianne Dyck": [
+                { season: "2017-2018 (Corinthians)", meets: [84.00, 88.00, 78.00, 84.00], seasonAvg: 83.50 },
+                { season: "2018-2019 (John)", meets: [25.00, 51.43, 35.71, 72.22], seasonAvg: 46.09 },
+                { season: "2019-2020 (Hebrews)", meets: [40.00, 33.33, null, null], seasonAvg: 36.66 },
+                { season: "2021-2022 (Romans)", meets: [43.33, 31.70, 21.40, null], seasonAvg: 32.14 },
+                { season: "2022-2023 (Acts)", meets: [58.60, 71.30, 63.30, 58.80], seasonAvg: 63.00 }
+            ],
+            "Lauren Dyck": [
+                { season: "2022-2023 (Acts)", meets: [null, 14.30, 47.10, 27.10], seasonAvg: 29.50 },
+                { season: "2023-2024 (GEPC)", meets: [22.00, 18.30, 18.60, 36.30], seasonAvg: 23.80 },
+                { season: "2024-2025 (Luke)", meets: [45.00, 40.00, 40.00, 18.00], seasonAvg: 35.75 },
+                { season: "2025-2026 (Corinthians)", meets: [46.70, 24.30, 21.40, 40.00], seasonAvg: 33.10 },
+                { season: "2026-2027 (John 1)", meets: [36.70, null, null, null], seasonAvg: 36.70 }
+            ],
+            "Renee Sproule": [
+                { season: "2022-2023 (Acts)", meets: [22.50, 32.00, 20.00, 22.50], seasonAvg: 24.25 },
+                { season: "2023-2024 (GEPC)", meets: [41.40, 41.30, 60.00, 31.70], seasonAvg: 43.60 },
+                { season: "2024-2025 (Luke)", meets: [71.70, 15.00, 50.00, 50.00], seasonAvg: 46.67 },
+                { season: "2025-2026 (Corinthians)", meets: [85.00, 62.00, 28.60, 60.00], seasonAvg: 58.90 },
+                { season: "2026-2027 (John 1)", meets: [50.00, null, null, null], seasonAvg: 50.00 }
+            ],
+            "Sam Ward": [
+                { season: "2023-2024 (GEPC)", meets: [64.00, 43.80, 32.90, 58.30], seasonAvg: 49.75 },
+                { season: "2024-2025 (Luke)", meets: [46.00, 55.70, 41.30, 45.00], seasonAvg: 47.00 },
+                { season: "2025-2026 (Corinthians)", meets: [0.00, 50.00, 40.00, 46.70], seasonAvg: 34.17 },
+                { season: "2026-2027 (John 1)", meets: [55.71, null, null, null], seasonAvg: 55.71 }
+            ],
+            "Brenna Sproule": [
+                { season: "2024-2025 (Luke)", meets: [50.00, 23.30, 50.00, 73.30], seasonAvg: 49.15 },
+                { season: "2025-2026 (Corinthians)", meets: [48.30, 32.00, 52.90, 8.60], seasonAvg: 35.45 },
+                { season: "2026-2027 (John 1)", meets: [41.70, null, null, null], seasonAvg: 41.70 }
+            ],
+            "Amaryn Vanspronsen": [
+                { season: "2022-2023 (Acts)", meets: [31.40, 35.70, 2.90, 51.70], seasonAvg: 30.43 },
+                { season: "2023-2024 (GEPC)", meets: [38.30, 60.00, 58.30, 20.00], seasonAvg: 44.15 },
+                { season: "2024-2025 (Luke)", meets: [31.40, 52.00, 31.40, 31.70], seasonAvg: 36.62 },
+                { season: "2025-2026 (Corinthians)", meets: [18.60, 50.00, 35.00, 57.80], seasonAvg: 40.35 },
+                { season: "2026-2027 (John 1)", meets: [54.00, null, null, null], seasonAvg: 54.00 }
+            ],
+            "Caleb Velkamp": [
+                { season: "2022-2023 (Acts)", meets: [32.50, 33.33, 53.30, 76.00], seasonAvg: 48.78 },
+                { season: "2023-2024 (GEPC)", meets: [36.70, 78.30, 68.30, 51.70], seasonAvg: 58.75 },
+                { season: "2024-2025 (Luke)", meets: [31.70, 18.30, 33.80, 0.00], seasonAvg: 20.95 },
+                { season: "2025-2026 (Corinthians)", meets: [55.70, 48.60, 60.00, 50.00], seasonAvg: 53.58 },
+                { season: "2026-2027 (John 1)", meets: [66.00, null, null, null], seasonAvg: 66.00 }
+            ]
+        };
+
+        const iosPalette = ["#007AFF", "#34C759", "#FF9500", "#AF52DE", "#FF2D55", "#5856D6", "#5AC8FA", "#FF3B30"];
+        function getAvatarColor(name) {
+            let hash = 0;
+            for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+            return iosPalette[Math.abs(hash) % iosPalette.length];
+        }
+
+        let currentSort = "average";
+        let selectedQuizzer = "Noah Han";
+        let quizzerChart = null;
+        let lastScrollTop = 0;
+
+        function switchTab(tab) {
+            document.getElementById("tabLeaderboard").classList.toggle("active", tab === "leaderboard");
+            document.getElementById("tabMeets").classList.toggle("active", tab === "meets");
+            document.getElementById("viewLeaderboard").classList.toggle("hidden", tab !== "leaderboard");
+            document.getElementById("viewMeets").classList.toggle("hidden", tab !== "meets");
+            if (tab === "meets") {
+                renderSidebarList();
+                selectQuizzer(selectedQuizzer);
+            }
+        }
+
+        function setSort(criteria) {
+            currentSort = criteria;
+            document.querySelectorAll(".pill-btn").forEach(btn => {
+                btn.classList.toggle("active", btn.dataset.sort === criteria);
+            });
+            renderLeaderboard();
+        }
+
+        function renderLeaderboard() {
+            const query = document.getElementById("searchInput").value.toLowerCase().trim();
+            let list = [...sortedQuizzers];
+            if (query) list = list.filter(q => q.name.toLowerCase().includes(query));
+
+            list.sort((a, b) => {
+                if (currentSort === "average") return b.average - a.average;
+                if (currentSort === "accuracy") return b.accuracy - a.accuracy || b.average - a.average;
+                if (currentSort === "correct") return b.correct - a.correct;
+                if (currentSort === "errors_asc") return a.errors - b.errors;
+                if (currentSort === "jumps") return b.jumps - a.jumps;
+                return 0;
+            });
+
+            const tbody = document.getElementById("leaderboardBody");
+            tbody.innerHTML = "";
+
+            list.forEach((q, idx) => {
+                const rank = idx + 1;
+                const rankClass = rank <= 3 ? `rank-${rank}` : "";
+                const color = getAvatarColor(q.name);
+                const initial = q.name.charAt(0).toUpperCase();
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><span class="rank-badge ${rankClass}">${rank}</span></td>
+                    <td>
+                        <div class="quizzer-cell" onclick="jumpToQuizzer('${q.name.replace(/'/g, "\\'")}')">
+                            <span class="avatar-circle" style="background-color: ${color};">${initial}</span>
+                            <span>${q.name}</span>
+                        </div>
+                    </td>
+                    <td><span class="metric-pill pill-avg">${q.average.toFixed(2)}</span></td>
+                    <td><span class="metric-pill pill-acc">${q.accuracy}%</span></td>
+                    <td><span class="metric-pill pill-right">${q.correct}</span></td>
+                    <td><span class="metric-pill pill-wrong">${q.errors}</span></td>
+                    <td style="color: var(--text-secondary); font-weight: 500;">${q.jumps}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function jumpToQuizzer(name) {
+            selectedQuizzer = name;
+            switchTab('meets');
+        }
+
+        function renderSidebarList() {
+            const query = document.getElementById("sidebarSearch").value.toLowerCase().trim();
+            let list = [...sortedQuizzers];
+            if (query) list = list.filter(q => q.name.toLowerCase().includes(query));
+
+            const container = document.getElementById("sidebarList");
+            container.innerHTML = "";
+
+            list.forEach(q => {
+                const color = getAvatarColor(q.name);
+                const initial = q.name.charAt(0).toUpperCase();
+                const isActive = q.name === selectedQuizzer;
+
+                const div = document.createElement("div");
+                div.className = `sidebar-item ${isActive ? 'active' : ''}`;
+                div.onclick = () => selectQuizzer(q.name);
+                div.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span class="avatar-circle" style="background-color: ${color}; width: 26px; height: 26px; font-size: 12px;">${initial}</span>
+                        <span style="font-size: 14px; font-weight: 500;">${q.name}</span>
+                    </div>
+                    <span style="font-size: 12px; color: var(--text-secondary); font-weight: 600;">${q.average.toFixed(1)}</span>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function selectQuizzer(name) {
+            selectedQuizzer = name;
+            renderSidebarList();
+
+            const summary = sortedQuizzers.find(q => q.name === name);
+            const seasons = meetDetails[name] || [];
+            const color = getAvatarColor(name);
+
+            document.getElementById("panelQuizzerName").textContent = name;
+            const avatarEl = document.getElementById("panelAvatar");
+            avatarEl.style.backgroundColor = color;
+            avatarEl.textContent = name.charAt(0).toUpperCase();
+
+            document.getElementById("panelKpiGrid").innerHTML = `
+                <div class="kpi-box"><div class="label">Career Avg</div><div class="val" style="color: var(--ios-blue);">${summary.average.toFixed(2)}</div></div>
+                <div class="kpi-box"><div class="label">Accuracy</div><div class="val" style="color: var(--ios-green);">${summary.accuracy}%</div></div>
+                <div class="kpi-box"><div class="label">Right</div><div class="val" style="color: #0071A4;">${summary.correct}</div></div>
+                <div class="kpi-box"><div class="label">Wrong</div><div class="val" style="color: var(--ios-red);">${summary.errors}</div></div>
+                <div class="kpi-box"><div class="label">Total Jumps</div><div class="val">${summary.jumps}</div></div>
+            `;
+
+            const tbody = document.getElementById("panelTableBody");
+            tbody.innerHTML = "";
+            const labels = [];
+            const values = [];
+
+            seasons.forEach(s => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td><strong>${s.season}</strong></td>
+                    <td>${s.meets[0] !== null ? s.meets[0].toFixed(2) : "—"}</td>
+                    <td>${s.meets[1] !== null ? s.meets[1].toFixed(2) : "—"}</td>
+                    <td>${s.meets[2] !== null ? s.meets[2].toFixed(2) : "—"}</td>
+                    <td>${s.meets[3] !== null ? s.meets[3].toFixed(2) : "—"}</td>
+                    <td><span class="metric-pill pill-avg">${s.seasonAvg !== null ? s.seasonAvg.toFixed(2) : "—"}</span></td>
+                `;
+                tbody.appendChild(tr);
+
+                s.meets.forEach((m, i) => {
+                    if (m !== null) {
+                        labels.push(`${s.season.split(" ")[0]} M${i + 1}`);
+                        values.push(m);
+                    }
+                });
+            });
+
+            const ctx = document.getElementById("quizzerLineChart").getContext("2d");
+            if (quizzerChart) quizzerChart.destroy();
+            quizzerChart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: [{
+                        label: `${name} — Meet Average (-20 to 90 Scale)`,
+                        data: values,
+                        borderColor: color,
+                        backgroundColor: color + "20",
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.25,
+                        pointRadius: 4,
+                        pointBackgroundColor: color
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            min: -20,
+                            max: 90,
+                            ticks: { stepSize: 10 },
+                            grid: {
+                                color: (ctx) => ctx.tick && ctx.tick.value === 0 ? "#8E8E93" : "#E5E5EA",
+                                lineWidth: (ctx) => ctx.tick && ctx.tick.value === 0 ? 1.5 : 1
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Scroll-up reveal behavior for the bottom sidebar search bar
+        document.addEventListener("DOMContentLoaded", () => {
+            const listEl = document.getElementById("sidebarList");
+            const searchBar = document.getElementById("sidebarSearchContainer");
+            const searchInput = document.getElementById("sidebarSearch");
+
+            listEl.addEventListener("scroll", () => {
+                const st = listEl.scrollTop;
+                if (st > lastScrollTop && st > 40 && !searchInput.value) {
+                    searchBar.classList.add("hidden-bar");
+                } else {
+                    searchBar.classList.remove("hidden-bar");
+                }
+                lastScrollTop = st <= 0 ? 0 : st;
+            });
+
+            renderLeaderboard();
+        });
+    </script>
+</body>
+</html>
